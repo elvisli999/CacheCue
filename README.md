@@ -12,6 +12,8 @@
 brew install --cask elvisli999/tap/cachecue
 ```
 
+Homebrew 7 and later asks you to trust a tap that is not its own before installing from it: run `brew trust --cask elvisli999/tap/cachecue` first.
+
 Or download [CacheCue.dmg](https://github.com/elvisli999/CacheCue/releases/latest/download/CacheCue.dmg) and drag it to Applications. Then open it and press **Connect** in the popover. macOS 13 or later, Apple silicon and Intel, signed and notarized; it updates itself.
 
 ## What it shows
