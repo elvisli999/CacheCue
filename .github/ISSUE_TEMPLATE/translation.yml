@@ -1,0 +1,14 @@
+name: A translation reads wrong
+description: A word or sentence in the app or its guide that a native speaker would not write
+labels: [translation]
+body:
+  - type: input
+    attributes:
+      label: Language
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What it says now, and what it should say
+    validations:
+      required: true

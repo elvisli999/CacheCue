@@ -16,7 +16,20 @@ swift test
 VERSION="$(cat build/VERSION)"
 
 # appcast.xml rides along: installed copies read it from the latest release to learn of this one.
-gh release create "v$VERSION" "build/CacheCue_$VERSION.dmg" build/CacheCue.dmg build/appcast.xml \
-    --repo "$REPO" --title "CacheCue $VERSION" --generate-notes
+# The release notes are this version's section of the changelog; without one, GitHub's own list.
+NOTES="build/notes-$VERSION.md"
+awk -v version="$VERSION" '
+    /^## / { on = ($2 == version) ; next }
+    on { print }
+' ../CHANGELOG.md > "$NOTES" 2>/dev/null || true
+if [ -s "$NOTES" ] && grep -q '[^[:space:]]' "$NOTES"; then
+    gh release create "v$VERSION" "build/CacheCue_$VERSION.dmg" build/CacheCue.dmg build/appcast.xml \
+        --repo "$REPO" --title "CacheCue $VERSION" --notes-file "$NOTES"
+else
+    gh release create "v$VERSION" "build/CacheCue_$VERSION.dmg" build/CacheCue.dmg build/appcast.xml \
+        --repo "$REPO" --title "CacheCue $VERSION" --generate-notes
+fi
+# For the Homebrew tap's cask.
+shasum -a 256 "build/CacheCue_$VERSION.dmg"
 echo "published: https://github.com/$REPO/releases/tag/v$VERSION"
 echo "download:  https://github.com/$REPO/releases/latest/download/CacheCue.dmg"

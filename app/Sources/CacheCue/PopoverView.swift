@@ -1391,9 +1391,12 @@ struct PopoverView: View {
                     title: strings.spendLimitTitle, symbol: "dollarsign.circle.fill", limit: summary.spendLimit,
                     strings: strings)
             } else {
-                LimitCard(
-                    title: strings.fiveHourTitle, symbol: "bolt.fill", limit: summary.fiveHour, strings: strings,
-                    isNotReported: hasAnsweredSession, paceLine: summary.fiveHour?.paceLine(strings, now: Date()))
+                // A plan with a weekly limit and no 5-hour one (a verified Ultra account) has no card to leave empty.
+                if summary.fiveHour != nil || summary.sevenDay == nil {
+                    LimitCard(
+                        title: strings.fiveHourTitle, symbol: "bolt.fill", limit: summary.fiveHour, strings: strings,
+                        isNotReported: hasAnsweredSession, paceLine: summary.fiveHour?.paceLine(strings, now: Date()))
+                }
                 LimitCard(
                     title: strings.sevenDayTitle, symbol: "calendar", limit: summary.sevenDay, strings: strings,
                     isNotReported: hasAnsweredSession, paceLine: summary.sevenDay?.paceLine(strings, now: Date()),

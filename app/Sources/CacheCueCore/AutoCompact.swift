@@ -37,10 +37,12 @@ public enum AutoCompact {
     }
 
     /// Claude Code will compact this session itself before its cache goes cold, so the app
-    /// leaves it alone rather than act twice.
+    /// leaves it alone rather than act twice. In a terminal it compacts while the cache is
+    /// warm; in the desktop app and VS Code it writes the summary then and swaps it in once
+    /// the cache has gone cold. Only a plugin that found this to be so says so.
     public static func isTakenByClaudeCode(_ session: SessionView) -> Bool {
         guard let least = session.idleCompactMin else { return false }
-        return session.source == "terminal" && session.lifetime >= 3600 && session.contextTokens >= least
+        return session.lifetime >= 3600 && session.contextTokens >= least
     }
 
     /// What the person can do from a notification about this session: the actions its
@@ -126,7 +128,9 @@ extension SessionView {
     public func beforeExpiryLine(_ strings: Strings, choice: BeforeExpiry, now: Date, calendar: Calendar = .current) -> String? {
         func time(_ at: Double) -> String { Format.clock(Date(timeIntervalSince1970: at), now: now, calendar: calendar) }
         switch AutoCompact.status(of: self, choice: choice) {
-        case .claudeCode(let at): return String(format: strings.claudeCodeCompacts, at.map(time) ?? "--:--")
+        case .claudeCode(let at):
+            return source == "terminal"
+                ? String(format: strings.claudeCodeCompacts, at.map(time) ?? "--:--") : strings.claudeCodeSummarizes
         case .needsPlugin: return strings.autoCompactNeedsPlugin
         case .armed:
             switch choice {

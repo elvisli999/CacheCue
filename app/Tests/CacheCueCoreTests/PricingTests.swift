@@ -22,6 +22,43 @@ final class PricingTests: XCTestCase {
         XCTAssertEqual(cost("claude-opus-5-5[1m]").ratio, 40)
     }
 
+    func testTheDefaultModelsOfDecember2026() {
+        // Fable 5.2: $8 a million, reads at 0.025×. Opus 5.6 and Sonnet 5.6: reads at 0.05×.
+        XCTAssertEqual(cost("claude-fable-5-2").ratio, 80)
+        XCTAssertEqual(Pricing.rate(modelID: "claude-fable-5-2", promptTokens: 1).base, 8)
+        XCTAssertEqual(cost("claude-mythos-5-2").ratio, 80)
+        XCTAssertEqual(cost("claude-opus-5-6").ratio, 40)
+        XCTAssertEqual(Pricing.rate(modelID: "claude-opus-5-6", promptTokens: 1).base, 4)
+        XCTAssertEqual(cost("claude-sonnet-5-6").ratio, 40)
+        XCTAssertFalse(cost("claude-opus-5-6").isInherited)
+    }
+
+    func testAVersionNotInTheTableTakesTheNearestBelowItNotTheOldest() {
+        let newer = cost("claude-opus-5-7")
+        XCTAssertEqual(newer.ratio, 40)
+        XCTAssertTrue(newer.isInherited)
+        XCTAssertEqual(newer.ratioText, "~40")
+        XCTAssertEqual(Pricing.rate(modelID: "claude-opus-5-7", promptTokens: 1).base, 4)
+        XCTAssertEqual(cost("claude-fable-6").ratio, 80)
+        // Between two rows it takes the lower; below every row, the lowest.
+        XCTAssertEqual(Pricing.rate(modelID: "claude-opus-5-2", promptTokens: 1).base, 5)
+        XCTAssertEqual(Pricing.rate(modelID: "claude-sonnet-3-7", promptTokens: 1).base, 3)
+    }
+
+    func testHowAModelNameIsRead() {
+        func version(_ id: String) -> [Int]? { Pricing.version(of: id).map { [$0.major, $0.minor] } }
+        XCTAssertEqual(version("claude-opus-5-6"), [5, 6])
+        XCTAssertEqual(version("us.anthropic.claude-opus-5-5-v1:0"), [5, 5])
+        XCTAssertEqual(version("claude-opus-4.8"), [4, 8])
+        XCTAssertEqual(version("claude-opus-5[1m]"), [5, 0])
+        // A date is not a version.
+        XCTAssertEqual(version("claude-opus-4-20250514"), [4, 0])
+        XCTAssertEqual(version("claude-haiku-4-5-20251001"), [4, 5])
+        XCTAssertEqual(version("claude-3-5-haiku-20241022"), [3, 5])
+        XCTAssertNil(version("gpt-5"))
+        XCTAssertNil(version("opus"))
+    }
+
     func testAModelNotInTheTableIsGivenTheLeastItCanBe() {
         let unknown = cost("some-future-model")
         XCTAssertTrue(unknown.isFloor)

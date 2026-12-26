@@ -542,3 +542,44 @@ test('a Claude Code from before idle compaction, or the desktop app, says nothin
   await $.turn.start({ text: 'go', turnId: 't1' })
   expect(states(written).at(-1)).not.toHaveProperty('idle_compact')
 })
+
+test("the desktop app's own idle compaction is said too, with a threshold written as 64k", async ($, on) => {
+  mock.clock(on, { now: START })
+  const written: Written[] = []
+  answerUsage(on, usage(), { written, env: { CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS: '64k' } })
+  answerRequest(on, null)
+  on('session.version', () => ({ value: { version: '2.1.358', base: '2.1.358', builtAt: '2026-12-24T00:00:00Z' } }))
+  on('settings.read', () => ({ value: {} }))
+  await $.session.start(START_INPUT)
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  expect(states(written).at(-1)).toMatchObject({ idle_compact: { min_tokens: 64_000 } })
+})
+
+test('a desktop app from before it compacted idle sessions says nothing of it', async ($, on) => {
+  mock.clock(on, { now: START })
+  const written: Written[] = []
+  answerUsage(on, usage(), { written })
+  answerRequest(on, null)
+  on('session.version', () => ({ value: { version: '2.1.303', base: '2.1.303', builtAt: '2026-10-18T00:00:00Z' } }))
+  on('settings.read', () => ({ value: {} }))
+  await $.session.start(START_INPUT)
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  expect(states(written).at(-1)).not.toHaveProperty('idle_compact')
+})
+
+test('the snapshot says where automatic compaction starts, when the engine can tell', async ($, on) => {
+  mock.clock(on, { now: START })
+  const written: Written[] = []
+  const figures = usage()
+  const withBreakdown = {
+    ...figures,
+    context: { ...figures.context, breakdown: { autoCompactThreshold: 400_000, isAutoCompactEnabled: true } },
+  } as unknown as SessionUsage
+  answerUsage(on, withBreakdown, { written })
+  answerRequest(on, null)
+  await $.session.start(START_INPUT)
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  expect(last(written.filter(file => !file.path.endsWith('.state.json')))).toMatchObject({
+    context: { tokens: 68_600, window: 1_000_000, compact_at: 400_000 },
+  })
+})

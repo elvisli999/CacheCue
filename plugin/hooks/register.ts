@@ -24,9 +24,11 @@ const ACCEPTS = ['compact', 'warm', 'instructions']
 // What a keep-warm request adds after the transcript. The reply is thrown away: the request
 // is only there to read the cache, which then lives another lifetime from that moment.
 const WARM_PROMPT = 'Reply with the single word OK.'
-// Claude Code compacts an idle terminal conversation itself from this release on, above this
-// many tokens unless `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` says otherwise.
+// Claude Code compacts an idle conversation itself, above this many tokens unless
+// `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` says otherwise: in a terminal from 2.1.299, in the
+// desktop app and VS Code from 2.1.314.
 const IDLE_COMPACT_SINCE = [2, 1, 299]
+const IDLE_COMPACT_SINCE_APPS = [2, 1, 314]
 const IDLE_COMPACT_MIN_TOKENS = 200_000
 // A summary told more than this is being told too much.
 const INSTRUCTIONS_MAX = 600
@@ -99,7 +101,7 @@ const toEpochSeconds = (iso: string | undefined): number | null => {
 // Leaves this session's figures for the menu bar app. A turn in flight is
 // `active`: its requests keep the cache in use until it ends. Written only when the
 // session did something, so `updated_at` says which session is the live one.
-async function writeSnapshot($: EngineInterface, isActive: boolean): Promise<void> {
+async function writeSnapshot($: EngineInterface, isActive: boolean, compactAt: number | null = null): Promise<void> {
   try {
     const surface = await $.session.surface()
     const home = await $.env.get('HOME')
@@ -141,6 +143,7 @@ async function writeSnapshot($: EngineInterface, isActive: boolean): Promise<voi
         output: stats.turnOutput,
         window: held?.window ?? 0,
         percent: held?.percent ?? null,
+        ...(compactAt === null ? {} : { compact_at: compactAt }),
       },
       cost_usd: held?.usd ?? null,
       updated_at: Math.round((await $.clock.now()) / 1000),
@@ -240,26 +243,51 @@ function isAtLeast(base: string, least: number[]): boolean {
   return true
 }
 
+// `200000`, `64k` or `1M`, as Claude Code reads its numeric settings; null for anything else.
+function tokenCount(text: string | undefined): number | null {
+  const found = /^\s*(\d+(?:\.\d+)?)\s*([km]?)\s*$/i.exec(text ?? '')
+  if (found === null) {
+    return null
+  }
+  const unit = (found[2] ?? '').toLowerCase()
+  const count = Number(found[1]) * (unit === 'k' ? 1_000 : unit === 'm' ? 1_000_000 : 1)
+
+  return count > 0 ? count : null
+}
+
 // Whether Claude Code will compact this session itself once it sits idle, and above what
-// size: only in a terminal, only from 2.1.299, and not where the settings turn it off.
+// size: from the release that brought it to this surface, and not where the settings turn it off.
 async function idleCompaction($: EngineInterface): Promise<number | null> {
   try {
-    if ((await $.session.surface()) !== 'terminal') {
-      return null
-    }
+    const surface = await $.session.surface()
+    const since =
+      surface === 'terminal' ? IDLE_COMPACT_SINCE : surface === 'desktop' || surface === 'vscode' ? IDLE_COMPACT_SINCE_APPS : null
     const { base } = await $.session.version()
-    if (base === undefined || !isAtLeast(base, IDLE_COMPACT_SINCE)) {
+    if (since === null || base === undefined || !isAtLeast(base, since)) {
       return null
     }
     const settings = await $.settings.read()
     if (settings.idleCompaction === false) {
       return null
     }
-    const chosen = Number(await $.env.get('CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS'))
-
-    return Number.isFinite(chosen) && chosen > 0 ? chosen : IDLE_COMPACT_MIN_TOKENS
+    return tokenCount(await $.env.get('CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS')) ?? IDLE_COMPACT_MIN_TOKENS
   } catch {
     // An engine that cannot say is taken not to do it.
+    return null
+  }
+}
+
+// About how many tokens of context set automatic compaction off: on most models with a
+// window of a million, far below the window. The engine's local estimate; null where it
+// gives none, or automatic compaction is off.
+async function compactionPoint($: EngineInterface): Promise<number | null> {
+  try {
+    const { context } = await $.session.usage({ breakdown: 'summary' })
+    const found = context.breakdown as { autoCompactThreshold?: number; isAutoCompactEnabled?: boolean } | undefined
+    const at = found?.isAutoCompactEnabled === false ? undefined : found?.autoCompactThreshold
+
+    return at !== undefined && at > 0 ? at : null
+  } catch {
     return null
   }
 }
@@ -278,6 +306,8 @@ type Live = {
   warm: Warm | null
   warmFailed: { at: number; request: string; reason: string } | null
   idleCompactMin: number | null
+  /** Where automatic compaction starts, as last worked out. */
+  compactAt: number | null
   /** The request being carried out, and the last one taken up: each is acted on once. */
   carrying: string | null
   lastRequest: string | null
@@ -328,7 +358,7 @@ async function noteCompaction(
       await update($, figures, kept => (kept === null ? kept : { ...kept, tokens: after }))
     }
     await say($, live, live.activity)
-    await writeSnapshot($, live.isWorking)
+    await writeSnapshot($, live.isWorking, live.compactAt)
   } catch (error) {
     $.ui.log(`cachecue: compaction not noted: ${String(error)}`, { to: 'debug' })
   }
@@ -427,6 +457,7 @@ export const register: Register = on => {
     warm: null,
     warmFailed: null,
     idleCompactMin: null,
+    compactAt: null,
     carrying: null,
     lastRequest: null,
     isWatching: false,
@@ -435,6 +466,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     watchRequests($, live)
     live.idleCompactMin = await idleCompaction($)
+    live.compactAt = await compactionPoint($)
     // What the engine holds as the mod loads is its last reading, of unknown age:
     // keep the time of one the mod itself saw arrive, when it is the same reading.
     const loaded = toFigures(await $.session.usage(), null)
@@ -476,7 +508,7 @@ export const register: Register = on => {
       live.compaction = { ...live.compaction, after: e.context.tokens }
       await say($, live, live.activity)
     }
-    await writeSnapshot($, live.isWorking)
+    await writeSnapshot($, live.isWorking, live.compactAt)
 
     return next(e)
   })
@@ -488,7 +520,7 @@ export const register: Register = on => {
     if ((e as { agentId?: string }).agentId === undefined) {
       live.isWorking = true
       await say($, live, 'running')
-      await writeSnapshot($, true)
+      await writeSnapshot($, true, live.compactAt)
     }
 
     return next(e)
@@ -516,9 +548,11 @@ export const register: Register = on => {
       live.warmFailed = null
       // `/config` may have turned Claude Code's idle compaction on or off since.
       live.idleCompactMin = await idleCompaction($)
+      // `/autocompact` or a change of model may have moved it.
+      live.compactAt = await compactionPoint($)
       live.isWorking = false
       await say($, live, 'idle')
-      await writeSnapshot($, false)
+      await writeSnapshot($, false, live.compactAt)
     }
 
     return next(e)

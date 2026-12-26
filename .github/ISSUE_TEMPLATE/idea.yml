@@ -1,0 +1,9 @@
+name: An idea
+description: Something CacheCue could show or do
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you would like, and when you would use it
+    validations:
+      required: true

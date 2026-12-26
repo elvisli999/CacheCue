@@ -143,6 +143,8 @@ public struct SessionView: Equatable {
     public var contextTokens: Double
     public var contextWindow: Double
     public var contextPercent: Double?
+    /// About how many tokens of context set automatic compaction off; nil when not known.
+    public var compactAt: Double? = nil
     public var output: Double
     public var costUSD: Double?
     /// The project folder; `name` is the session's own name when it has one.
@@ -352,6 +354,7 @@ public struct Summary: Equatable {
             contextTokens: snapshot.context.tokens,
             contextWindow: snapshot.context.window,
             contextPercent: snapshot.context.percent,
+            compactAt: snapshot.context.compactAt,
             output: snapshot.context.output,
             costUSD: snapshot.costUSD,
             folder: fallback,

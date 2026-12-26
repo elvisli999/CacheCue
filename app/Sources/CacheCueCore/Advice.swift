@@ -39,6 +39,8 @@ public struct CompactAdvice: Equatable {
     public var kind: Kind
     public var contextTokens: Double
     public var contextPercent: Double?
+    /// About how many tokens set automatic compaction off, when that is known.
+    public var compactAt: Double?
     /// Seconds left on the cache, when it is counting down.
     public var expiresIn: TimeInterval?
     /// How long this session's cache entries live.
@@ -46,16 +48,17 @@ public struct CompactAdvice: Equatable {
 
     public init(
         contextTokens: Double, contextPercent: Double?, cache: CacheState,
-        lifetime: TimeInterval = CacheState.lifetime
+        lifetime: TimeInterval = CacheState.lifetime, compactAt: Double? = nil
     ) {
         self.contextTokens = contextTokens
         self.contextPercent = contextPercent
+        self.compactAt = compactAt
         self.lifetime = lifetime
         if case .expires(let left) = cache { expiresIn = left }
 
         if cache == .active {
             kind = .running
-        } else if let contextPercent, contextPercent >= CompactAdvice.nearFullPercent {
+        } else if CompactAdvice.isNearFull(tokens: contextTokens, percent: contextPercent, compactAt: compactAt) {
             kind = .nearFull
         } else if contextTokens < CompactAdvice.smallContext {
             kind = .notNeeded
@@ -66,6 +69,13 @@ public struct CompactAdvice: Equatable {
         } else {
             kind = contextTokens >= CompactAdvice.largeContext ? .worthIt : .optional
         }
+    }
+
+    /// Automatic compaction is close: within a fifth of where it starts, when that is known
+    /// (near 400k on most models with a window of a million), and of the window otherwise.
+    static func isNearFull(tokens: Double, percent: Double?, compactAt: Double?) -> Bool {
+        if let compactAt, compactAt > 0 { return tokens * 100 / compactAt >= nearFullPercent }
+        return (percent ?? 0) >= nearFullPercent
     }
 
     /// Something to do now, as against something to keep in mind.
@@ -99,7 +109,11 @@ public struct CompactAdvice: Equatable {
         let size = Format.tokens(contextTokens)
         switch kind {
         case .running: return strings.adviceRunningDetail
-        case .nearFull: return String(format: strings.adviceNearFullDetail, Int((contextPercent ?? 0).rounded()))
+        case .nearFull:
+            if let compactAt, compactAt > 0 {
+                return String(format: strings.adviceNearCompactDetail, Format.tokens(max(0, compactAt - contextTokens)))
+            }
+            return String(format: strings.adviceNearFullDetail, Int((contextPercent ?? 0).rounded()))
         case .notNeeded: return String(format: strings.adviceNotNeededDetail, size)
         case .cold: return String(format: strings.adviceColdDetail, size)
         case .beforeExpiry: return String(format: strings.adviceBeforeExpiryDetail, Format.countdown(expiresIn ?? 0))
@@ -111,6 +125,8 @@ public struct CompactAdvice: Equatable {
 
 extension SessionView {
     public var advice: CompactAdvice {
-        CompactAdvice(contextTokens: contextTokens, contextPercent: contextPercent, cache: cache, lifetime: lifetime)
+        CompactAdvice(
+            contextTokens: contextTokens, contextPercent: contextPercent, cache: cache, lifetime: lifetime,
+            compactAt: compactAt)
     }
 }

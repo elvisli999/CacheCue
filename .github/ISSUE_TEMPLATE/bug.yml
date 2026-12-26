@@ -1,0 +1,28 @@
+name: Something is wrong
+description: A figure that is off, advice that makes no sense, a session that does not show up
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What you see, and what you expected
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: CacheCue version
+      description: Beside About, at the bottom of the popover
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Claude Code version and where you use it
+      description: "For example: 2.1.358, desktop app. `claude --version` prints it in a terminal"
+  - type: input
+    attributes:
+      label: Plan or provider
+      description: Pro, Max, Ultra, Team, Enterprise, API key, Bedrock, Vertex, a gateway
+  - type: textarea
+    attributes:
+      label: Output of `CacheCue status --json`, if it helps
+      description: Run `/Applications/CacheCue.app/Contents/MacOS/CacheCue status --json`. It holds figures and project folder names, no conversation content; remove any name you would rather not share.
+      render: json

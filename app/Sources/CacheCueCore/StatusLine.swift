@@ -42,6 +42,19 @@ public enum StatusLine {
         func text(_ value: Any?) -> String? {
             (value as? String).flatMap { $0.isEmpty ? nil : $0 }
         }
+        // From Claude Code 2.1.336 `used_percentage` counts against the auto-compact window,
+        // not the model's. The share of the whole window is worked out here, and where the two
+        // differ the size of the auto-compact window is read back out of the percentage:
+        // 160k tokens at 40% is a window of 400k. A percentage under 10 is too coarse for that.
+        let tokens = number(context["total_input_tokens"]) ?? 0
+        let window = number(context["context_window_size"]) ?? 0
+        let reported = number(context["used_percentage"])
+        let percent = window > 0 && tokens > 0 ? (tokens * 1000 / window).rounded() / 10 : reported
+        var compactAt: Double?
+        if let reported, reported >= 10, tokens > 0, window > 0 {
+            let implied = (tokens * 100 / reported / 1000).rounded() * 1000
+            if implied < window * 0.95 { compactAt = implied }
+        }
         // Each session holds only its own last reading of the account's limits, so the app
         // needs each reading's age. The command is never told it: the run where a reading
         // first differs is the nearest thing, and with nothing to compare, it is unknown.
@@ -67,10 +80,11 @@ public enum StatusLine {
             limits: limits,
             limitsAt: limitsAt,
             context: .init(
-                tokens: number(context["total_input_tokens"]) ?? 0,
+                tokens: tokens,
                 output: number(context["total_output_tokens"]) ?? 0,
-                window: number(context["context_window_size"]) ?? 0,
-                percent: number(context["used_percentage"])),
+                window: window,
+                percent: percent,
+                compactAt: compactAt),
             costUSD: number(object(input["cost"])["total_cost_usd"]),
             updatedAt: previous?.updatedAt ?? at.rounded(),
             name: text(input["session_name"]),

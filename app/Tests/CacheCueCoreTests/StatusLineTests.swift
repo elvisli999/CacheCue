@@ -110,7 +110,7 @@ final class StatusLineTests: XCTestCase {
             ],
             // Nothing to compare the reading against yet, so its age is unknown.
             limitsAt: nil,
-            context: .init(tokens: 68_600, output: 9_600, window: 1_000_000, percent: 7),
+            context: .init(tokens: 68_600, output: 9_600, window: 1_000_000, percent: 6.9),
             costUSD: 206.512, updatedAt: at))
     }
 
@@ -144,5 +144,28 @@ final class StatusLineTests: XCTestCase {
         XCTAssertNil(SnapshotStore.read("missing", in: directory))
         // A session id is never trusted as a path.
         XCTAssertEqual(SnapshotStore.url(for: "../../etc/x", in: directory).lastPathComponent, "etcx.json")
+    }
+
+    func testThePercentageIsOfTheWholeWindowAndSaysWhereAutoCompactStarts() {
+        // Claude Code 2.1.336 and later: 160k of a million reads 40%, against a 400k auto-compact window.
+        let newer = snapshot(input { input in
+            input["context_window"] = [
+                "total_input_tokens": 160_000, "total_output_tokens": 0, "context_window_size": 1_000_000,
+                "used_percentage": 40,
+            ]
+        })
+        XCTAssertEqual(newer?.context.percent, 16)
+        XCTAssertEqual(newer?.context.compactAt, 400_000)
+        // Before that, or with auto-compact off, the percentage is of the window: nothing to read out of it.
+        let older = snapshot(input { input in
+            input["context_window"] = [
+                "total_input_tokens": 160_000, "total_output_tokens": 0, "context_window_size": 1_000_000,
+                "used_percentage": 16,
+            ]
+        })
+        XCTAssertEqual(older?.context.percent, 16)
+        XCTAssertNil(older?.context.compactAt)
+        // A small percentage is too coarse to work a window out of.
+        XCTAssertNil(snapshot(input())?.context.compactAt)
     }
 }

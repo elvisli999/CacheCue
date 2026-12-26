@@ -84,4 +84,22 @@ final class AdviceTests: XCTestCase {
             }
         }
     }
+
+    func testNearFullGoesByWhereAutoCompactStartsWhenThatIsKnown() {
+        func advice(_ tokens: Double, percent: Double, compactAt: Double?) -> CompactAdvice {
+            CompactAdvice(contextTokens: tokens, contextPercent: percent, cache: .expires(in: 3000), compactAt: compactAt)
+        }
+        // 330k of a million is a third of the window, and four fifths of the way to a 400k auto-compact.
+        XCTAssertEqual(advice(330_000, percent: 33, compactAt: 400_000).kind, .nearFull)
+        XCTAssertEqual(advice(310_000, percent: 31, compactAt: 400_000).kind, .worthIt)
+        XCTAssertEqual(advice(330_000, percent: 33, compactAt: nil).kind, .worthIt)
+        XCTAssertEqual(
+            advice(330_000, percent: 33, compactAt: 400_000).detail(.of(.en)),
+            "Auto-compact is about 70.0k tokens away and will pick its own moment, possibly mid-task.")
+        for language in Language.allCases {
+            XCTAssertEqual(Strings.of(language).adviceNearCompactDetail.components(separatedBy: "%@").count, 2, language.rawValue)
+            XCTAssertFalse(Strings.of(language).claudeCodeSummarizes.contains("%"), language.rawValue)
+            XCTAssertTrue(Strings.of(language).limitNotReported.contains("Ultra"), language.rawValue)
+        }
+    }
 }

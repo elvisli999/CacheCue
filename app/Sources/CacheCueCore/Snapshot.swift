@@ -55,7 +55,16 @@ public struct Snapshot: Codable, Equatable {
         public var tokens: Double
         public var output: Double
         public var window: Double
+        /// `tokens` over `window`, 0 to 100.
         public var percent: Double?
+        /// About how many tokens of context set automatic compaction off: on most models with a
+        /// window of a million, well below the window. Nil when the writer cannot tell, or it is off.
+        public var compactAt: Double? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case tokens, output, window, percent
+            case compactAt = "compact_at"
+        }
     }
 
     /// Fields have been added since version 1 and none taken away or changed, so the number

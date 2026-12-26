@@ -117,7 +117,13 @@ final class BeforeExpiryTests: XCTestCase {
         let small = session(source: "terminal", tokens: 150_000, state: note(idleCompact: 200_000))
         XCTAssertFalse(AutoCompact.isTakenByClaudeCode(small))
         XCTAssertEqual(due(small, .warm).count, 1)
-        XCTAssertFalse(AutoCompact.isTakenByClaudeCode(session(state: note(idleCompact: 200_000))))
+        // In the desktop app it is left to Claude Code as well, and said in that surface's words.
+        let desktop = session(state: note(idleCompact: 200_000))
+        XCTAssertTrue(AutoCompact.isTakenByClaudeCode(desktop))
+        XCTAssertTrue(due(desktop, .warm).isEmpty)
+        XCTAssertEqual(
+            desktop.beforeExpiryLine(.of(.en), choice: .compact, now: now, calendar: calendar),
+            Strings.of(.en).claudeCodeSummarizes)
         XCTAssertFalse(AutoCompact.isTakenByClaudeCode(session(source: "terminal")))
     }
 

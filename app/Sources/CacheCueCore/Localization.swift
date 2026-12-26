@@ -304,6 +304,10 @@ public struct Strings: Equatable {
     /// The settings page's text for what a compaction's summary should keep.
     public var compactInstructions: String
     public var compactInstructionsNote: String
+    /// The near-full advice where the size that sets automatic compaction off is known. `%@` is a token count.
+    public var adviceNearCompactDetail: String
+    /// Under the choice, for a desktop or VS Code session Claude Code summarizes itself when idle.
+    public var claudeCodeSummarizes: String
 
     public func source(_ source: String) -> String {
         switch source {
@@ -456,7 +460,7 @@ extension Strings {
         desktopSetupDone: "Done. New sessions in the Claude desktop app will show up here.",
         desktopSetupNoClaude: "Claude Code was not found on this Mac. Install the Claude desktop app or Claude Code first.",
         setupHide: "Don't show again",
-        limitNotReported: "Only reported on Pro and Max plans",
+        limitNotReported: "Only reported on Pro, Max and Ultra plans",
         coldRewrite: "Going cold rewrites %@ tokens",
         coldRatio: "%@× the price of reading them warm",
         coldPrice: "At API prices: %@ cold, %@ warm",
@@ -522,7 +526,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code compacts this session itself at about %@. To choose here instead, turn off Idle compaction in /config.",
         expiryCosts: "Resume cold %@ · compact ≈%@ · warm 1h %@",
         compactInstructions: "When compacting, ask the summary to keep",
-        compactInstructionsNote: "Sent with the compactions CacheCue runs for you. Leave it empty for Claude Code's own summary.")
+        compactInstructionsNote: "Sent with the compactions CacheCue runs for you. Leave it empty for Claude Code's own summary.",
+        adviceNearCompactDetail: "Auto-compact is about %@ tokens away and will pick its own moment, possibly mid-task.",
+        claudeCodeSummarizes: "Claude Code summarizes this session itself once it sits idle, and uses the summary when the cache has gone cold. To choose here instead, set \"idleCompaction\": false in Claude Code's settings.")
 
     static let zhHans = Strings(
         fiveHourTitle: "5 小时额度", sevenDayTitle: "7 天额度", used: "已用", noReading: "暂无读数",
@@ -614,7 +620,7 @@ extension Strings {
         desktopSetupDone: "完成。Claude 桌面 app 里新开的会话会显示在这里。",
         desktopSetupNoClaude: "这台 Mac 上没有找到 Claude Code。请先安装 Claude 桌面 app 或 Claude Code。",
         setupHide: "不再显示",
-        limitNotReported: "仅 Pro / Max 订阅提供",
+        limitNotReported: "仅 Pro / Max / Ultra 订阅提供",
         coldRewrite: "缓存冷掉要重写 %@ tokens",
         coldRatio: "是趁热读取价格的 %@ 倍",
         coldPrice: "按 API 价：冷了 %@，趁热 %@",
@@ -680,7 +686,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code 会在约 %@ 自己压缩这个会话。想在这里选，请在 /config 里关掉 Idle compaction。",
         expiryCosts: "放凉回来 %@ · 压缩约 %@ · 保温 1 小时 %@",
         compactInstructions: "压缩时请摘要保留",
-        compactInstructionsNote: "随 CacheCue 替你发起的压缩一起发送。留空则用 Claude Code 自己的摘要。")
+        compactInstructionsNote: "随 CacheCue 替你发起的压缩一起发送。留空则用 Claude Code 自己的摘要。",
+        adviceNearCompactDetail: "离自动压缩还有约 %@ tokens。它会自己挑时机,可能正好在任务中途。",
+        claudeCodeSummarizes: "这个会话空闲后,Claude Code 会自己写好摘要,等缓存变冷就换上。想在这里选,请在 Claude Code 的设置里写 \"idleCompaction\": false。")
 
     static let zhHant = Strings(
         fiveHourTitle: "5 小時額度", sevenDayTitle: "7 天額度", used: "已用", noReading: "暫無讀數",
@@ -772,7 +780,7 @@ extension Strings {
         desktopSetupDone: "完成。Claude 桌面 app 裡新開的工作階段會顯示在這裡。",
         desktopSetupNoClaude: "這台 Mac 上找不到 Claude Code。請先安裝 Claude 桌面 app 或 Claude Code。",
         setupHide: "不再顯示",
-        limitNotReported: "僅 Pro / Max 訂閱提供",
+        limitNotReported: "僅 Pro / Max / Ultra 訂閱提供",
         coldRewrite: "快取冷掉要重寫 %@ tokens",
         coldRatio: "是趁熱讀取價格的 %@ 倍",
         coldPrice: "按 API 價：冷了 %@，趁熱 %@",
@@ -838,7 +846,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code 會在約 %@ 自行壓縮這個工作階段。想在這裡選擇，請在 /config 關閉 Idle compaction。",
         expiryCosts: "冷了再回來 %@ · 壓縮約 %@ · 保溫 1 小時 %@",
         compactInstructions: "壓縮時請摘要保留",
-        compactInstructionsNote: "隨 CacheCue 替你發起的壓縮一併送出。留空則使用 Claude Code 自己的摘要。")
+        compactInstructionsNote: "隨 CacheCue 替你發起的壓縮一併送出。留空則使用 Claude Code 自己的摘要。",
+        adviceNearCompactDetail: "離自動壓縮還有約 %@ tokens。它會自己挑時機,可能正好在任務中途。",
+        claudeCodeSummarizes: "這個工作階段閒置後,Claude Code 會自行寫好摘要,等快取變冷就換上。想在這裡選擇,請在 Claude Code 的設定裡寫 \"idleCompaction\": false。")
 
     static let ja = Strings(
         fiveHourTitle: "5時間の上限", sevenDayTitle: "7日間の上限", used: "使用済み", noReading: "データなし",
@@ -930,7 +940,7 @@ extension Strings {
         desktopSetupDone: "完了。Claude デスクトップアプリの新しいセッションがここに表示されます。",
         desktopSetupNoClaude: "この Mac に Claude Code が見つかりません。先に Claude デスクトップアプリか Claude Code をインストールしてください。",
         setupHide: "今後表示しない",
-        limitNotReported: "Pro / Max プランのみ提供",
+        limitNotReported: "Pro / Max / Ultra プランのみ提供",
         coldRewrite: "キャッシュが切れると %@ トークンを書き直します",
         coldRatio: "温かいうちに読む場合の %@ 倍の価格",
         coldPrice: "API 価格で：切れた後 %@、温かいうち %@",
@@ -996,7 +1006,9 @@ extension Strings {
         claudeCodeCompacts: "このセッションは Claude Code が %@ ごろに自分で圧縮します。ここで選ぶには、/config で Idle compaction をオフにしてください。",
         expiryCosts: "切れてから戻る %@ · 圧縮 約%@ · 1 時間保温 %@",
         compactInstructions: "圧縮時に要約へ残してほしいこと",
-        compactInstructionsNote: "CacheCue が代わりに実行する圧縮に添えて送ります。空欄なら Claude Code 標準の要約になります。")
+        compactInstructionsNote: "CacheCue が代わりに実行する圧縮に添えて送ります。空欄なら Claude Code 標準の要約になります。",
+        adviceNearCompactDetail: "自動圧縮まであと約 %@ トークン。実行のタイミングは選べず、作業の途中になることもあります。",
+        claudeCodeSummarizes: "このセッションが待機に入ると、Claude Code が自分で要約を用意し、キャッシュが切れたときにそれへ置き換えます。ここで選ぶには、Claude Code の設定で \"idleCompaction\": false にしてください。")
 
     static let ko = Strings(
         fiveHourTitle: "5시간 한도", sevenDayTitle: "7일 한도", used: "사용됨", noReading: "데이터 없음",
@@ -1088,7 +1100,7 @@ extension Strings {
         desktopSetupDone: "완료. Claude 데스크톱 앱의 새 세션이 여기에 표시됩니다.",
         desktopSetupNoClaude: "이 Mac에서 Claude Code를 찾을 수 없습니다. 먼저 Claude 데스크톱 앱이나 Claude Code를 설치하세요.",
         setupHide: "다시 표시하지 않기",
-        limitNotReported: "Pro·Max 요금제에서만 제공",
+        limitNotReported: "Pro·Max·Ultra 요금제에서만 제공",
         coldRewrite: "캐시가 식으면 %@ 토큰을 다시 씁니다",
         coldRatio: "따뜻할 때 읽는 가격의 %@배",
         coldPrice: "API 가격 기준: 식은 뒤 %@, 따뜻할 때 %@",
@@ -1154,7 +1166,9 @@ extension Strings {
         claudeCodeCompacts: "이 세션은 Claude Code가 %@쯤 직접 압축합니다. 여기서 선택하려면 /config에서 Idle compaction을 끄세요.",
         expiryCosts: "식은 뒤 복귀 %@ · 압축 약 %@ · 1시간 보온 %@",
         compactInstructions: "압축할 때 요약에 남길 내용",
-        compactInstructionsNote: "CacheCue가 대신 실행하는 압축에 함께 보냅니다. 비워 두면 Claude Code 기본 요약을 씁니다.")
+        compactInstructionsNote: "CacheCue가 대신 실행하는 압축에 함께 보냅니다. 비워 두면 Claude Code 기본 요약을 씁니다.",
+        adviceNearCompactDetail: "자동 압축까지 약 %@ 토큰 남았습니다. 시점은 알아서 정해지며 작업 중간일 수도 있습니다.",
+        claudeCodeSummarizes: "이 세션이 대기 상태가 되면 Claude Code가 직접 요약을 만들어 두고, 캐시가 식으면 그 요약으로 바꿉니다. 여기서 선택하려면 Claude Code 설정에 \"idleCompaction\": false를 넣으세요.")
 
     static let de = Strings(
         fiveHourTitle: "5-Stunden-Limit", sevenDayTitle: "7-Tage-Limit", used: "Genutzt", noReading: "Noch kein Wert",
@@ -1246,7 +1260,7 @@ extension Strings {
         desktopSetupDone: "Fertig. Neue Sitzungen in der Claude-Desktop-App erscheinen hier.",
         desktopSetupNoClaude: "Claude Code wurde auf diesem Mac nicht gefunden. Installiere zuerst die Claude-Desktop-App oder Claude Code.",
         setupHide: "Nicht mehr anzeigen",
-        limitNotReported: "Nur bei Pro- und Max-Abos verfügbar",
+        limitNotReported: "Nur bei Pro-, Max- und Ultra-Abos verfügbar",
         coldRewrite: "Kalt werden schreibt %@ Tokens neu",
         coldRatio: "%@× der Preis des warmen Lesens",
         coldPrice: "Zu API-Preisen: kalt %@, warm %@",
@@ -1312,7 +1326,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code komprimiert diese Sitzung gegen %@ selbst. Um hier zu wählen, schalte Idle compaction in /config aus.",
         expiryCosts: "Kalt zurück %@ · komprimieren ≈%@ · 1 h warm %@",
         compactInstructions: "Beim Komprimieren in der Zusammenfassung behalten",
-        compactInstructionsNote: "Wird mit den Komprimierungen gesendet, die CacheCue für dich ausführt. Leer lassen für die eigene Zusammenfassung von Claude Code.")
+        compactInstructionsNote: "Wird mit den Komprimierungen gesendet, die CacheCue für dich ausführt. Leer lassen für die eigene Zusammenfassung von Claude Code.",
+        adviceNearCompactDetail: "Bis zur automatischen Komprimierung fehlen noch etwa %@ Tokens. Sie wählt ihren Zeitpunkt selbst, womöglich mitten in der Aufgabe.",
+        claudeCodeSummarizes: "Claude Code fasst diese Sitzung selbst zusammen, sobald sie ruht, und verwendet die Zusammenfassung, wenn der Cache kalt geworden ist. Um hier zu wählen, setze \"idleCompaction\": false in den Einstellungen von Claude Code.")
 
     static let fr = Strings(
         fiveHourTitle: "Limite 5 heures", sevenDayTitle: "Limite 7 jours", used: "Utilisé", noReading: "Pas encore de mesure",
@@ -1404,7 +1420,7 @@ extension Strings {
         desktopSetupDone: "Terminé. Les nouvelles sessions de l’app de bureau Claude apparaîtront ici.",
         desktopSetupNoClaude: "Claude Code est introuvable sur ce Mac. Installez d’abord l’app de bureau Claude ou Claude Code.",
         setupHide: "Ne plus afficher",
-        limitNotReported: "Fourni uniquement avec Pro et Max",
+        limitNotReported: "Fourni uniquement avec Pro, Max et Ultra",
         coldRewrite: "Un cache froid réécrit %@ tokens",
         coldRatio: "%@× le prix d'une lecture à chaud",
         coldPrice: "Aux tarifs de l'API : %@ à froid, %@ à chaud",
@@ -1470,7 +1486,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code compacte lui-même cette session vers %@. Pour choisir ici, désactivez Idle compaction dans /config.",
         expiryCosts: "Retour à froid %@ · compacter ≈%@ · 1 h au chaud %@",
         compactInstructions: "En compactant, demander au résumé de garder",
-        compactInstructionsNote: "Envoyé avec les compactages que CacheCue lance pour vous. Laissez vide pour le résumé propre à Claude Code.")
+        compactInstructionsNote: "Envoyé avec les compactages que CacheCue lance pour vous. Laissez vide pour le résumé propre à Claude Code.",
+        adviceNearCompactDetail: "Le compactage automatique est à environ %@ tokens. Il choisira son moment, peut-être en pleine tâche.",
+        claudeCodeSummarizes: "Claude Code résume lui-même cette session dès qu’elle est inactive, et utilise ce résumé quand le cache a refroidi. Pour choisir ici, mettez \"idleCompaction\": false dans les réglages de Claude Code.")
 
     static let es = Strings(
         fiveHourTitle: "Límite de 5 horas", sevenDayTitle: "Límite de 7 días", used: "Usado", noReading: "Aún sin datos",
@@ -1562,7 +1580,7 @@ extension Strings {
         desktopSetupDone: "Listo. Las sesiones nuevas de la app de escritorio de Claude aparecerán aquí.",
         desktopSetupNoClaude: "No se encontró Claude Code en este Mac. Instala primero la app de escritorio de Claude o Claude Code.",
         setupHide: "No volver a mostrar",
-        limitNotReported: "Solo disponible en planes Pro y Max",
+        limitNotReported: "Solo disponible en planes Pro, Max y Ultra",
         coldRewrite: "Si se enfría, se reescriben %@ tokens",
         coldRatio: "%@× el precio de leerlos en caliente",
         coldPrice: "A precios de API: %@ en frío, %@ en caliente",
@@ -1628,7 +1646,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code compacta esta sesión por sí mismo hacia las %@. Para elegir aquí, desactiva Idle compaction en /config.",
         expiryCosts: "Volver en frío %@ · compactar ≈%@ · 1 h caliente %@",
         compactInstructions: "Al compactar, pedir al resumen que conserve",
-        compactInstructionsNote: "Se envía con las compactaciones que CacheCue ejecuta por ti. Déjalo vacío para usar el resumen propio de Claude Code.")
+        compactInstructionsNote: "Se envía con las compactaciones que CacheCue ejecuta por ti. Déjalo vacío para usar el resumen propio de Claude Code.",
+        adviceNearCompactDetail: "Faltan unos %@ tokens para la compactación automática. Elegirá su momento, quizá a mitad de tarea.",
+        claudeCodeSummarizes: "Claude Code resume esta sesión por sí mismo cuando queda inactiva y usa el resumen cuando la caché se ha enfriado. Para elegir aquí, pon \"idleCompaction\": false en los ajustes de Claude Code.")
 
     static let pt = Strings(
         fiveHourTitle: "Limite de 5 horas", sevenDayTitle: "Limite de 7 dias", used: "Usado", noReading: "Ainda sem dados",
@@ -1720,7 +1740,7 @@ extension Strings {
         desktopSetupDone: "Pronto. As novas sessões do app de desktop do Claude aparecerão aqui.",
         desktopSetupNoClaude: "O Claude Code não foi encontrado neste Mac. Instale primeiro o app de desktop do Claude ou o Claude Code.",
         setupHide: "Não mostrar novamente",
-        limitNotReported: "Disponível apenas nos planos Pro e Max",
+        limitNotReported: "Disponível apenas nos planos Pro, Max e Ultra",
         coldRewrite: "Se esfriar, %@ tokens são reescritos",
         coldRatio: "%@× o preço de lê-los a quente",
         coldPrice: "A preços de API: %@ a frio, %@ a quente",
@@ -1786,7 +1806,9 @@ extension Strings {
         claudeCodeCompacts: "O Claude Code compacta esta sessão sozinho por volta das %@. Para escolher aqui, desative Idle compaction em /config.",
         expiryCosts: "Voltar frio %@ · compactar ≈%@ · 1 h aquecido %@",
         compactInstructions: "Ao compactar, pedir ao resumo que mantenha",
-        compactInstructionsNote: "Enviado com as compactações que o CacheCue executa por você. Deixe vazio para usar o resumo do próprio Claude Code.")
+        compactInstructionsNote: "Enviado com as compactações que o CacheCue executa por você. Deixe vazio para usar o resumo do próprio Claude Code.",
+        adviceNearCompactDetail: "Faltam cerca de %@ tokens para a compactação automática. Ela escolherá o momento, talvez no meio da tarefa.",
+        claudeCodeSummarizes: "O Claude Code resume esta sessão sozinho quando ela fica ociosa e usa o resumo quando o cache esfria. Para escolher aqui, defina \"idleCompaction\": false nas configurações do Claude Code.")
 
     static let it = Strings(
         fiveHourTitle: "Limite 5 ore", sevenDayTitle: "Limite 7 giorni", used: "Usato", noReading: "Nessun dato",
@@ -1878,7 +1900,7 @@ extension Strings {
         desktopSetupDone: "Fatto. Le nuove sessioni dell'app desktop di Claude compariranno qui.",
         desktopSetupNoClaude: "Claude Code non è stato trovato su questo Mac. Installa prima l'app desktop di Claude o Claude Code.",
         setupHide: "Non mostrare più",
-        limitNotReported: "Disponibile solo con i piani Pro e Max",
+        limitNotReported: "Disponibile solo con i piani Pro, Max e Ultra",
         coldRewrite: "Se si raffredda, si riscrivono %@ token",
         coldRatio: "%@× il prezzo della lettura a caldo",
         coldPrice: "Ai prezzi API: %@ a freddo, %@ a caldo",
@@ -1944,7 +1966,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code compatta da solo questa sessione verso le %@. Per scegliere qui, disattiva Idle compaction in /config.",
         expiryCosts: "Ritorno a freddo %@ · compattare ≈%@ · 1 h calda %@",
         compactInstructions: "Nel compattare, chiedi al riassunto di tenere",
-        compactInstructionsNote: "Inviato con le compattazioni che CacheCue esegue per te. Lascia vuoto per il riassunto di Claude Code.")
+        compactInstructionsNote: "Inviato con le compattazioni che CacheCue esegue per te. Lascia vuoto per il riassunto di Claude Code.",
+        adviceNearCompactDetail: "Mancano circa %@ token alla compattazione automatica. Sceglierà da sé il momento, magari a metà attività.",
+        claudeCodeSummarizes: "Claude Code riassume da solo questa sessione quando resta inattiva e usa il riassunto quando la cache si è raffreddata. Per scegliere qui, imposta \"idleCompaction\": false nelle impostazioni di Claude Code.")
 
     static let nl = Strings(
         fiveHourTitle: "5-uurslimiet", sevenDayTitle: "7-dagenlimiet", used: "Gebruikt", noReading: "Nog geen meting",
@@ -2036,7 +2060,7 @@ extension Strings {
         desktopSetupDone: "Klaar. Nieuwe sessies in de Claude-desktopapp verschijnen hier.",
         desktopSetupNoClaude: "Claude Code is niet gevonden op deze Mac. Installeer eerst de Claude-desktopapp of Claude Code.",
         setupHide: "Niet meer tonen",
-        limitNotReported: "Alleen beschikbaar bij Pro en Max",
+        limitNotReported: "Alleen beschikbaar bij Pro, Max en Ultra",
         coldRewrite: "Koud worden herschrijft %@ tokens",
         coldRatio: "%@× de prijs van warm lezen",
         coldPrice: "Tegen API-prijzen: koud %@, warm %@",
@@ -2102,7 +2126,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code compact deze sessie rond %@ zelf. Wil je hier kiezen, zet dan Idle compaction uit in /config.",
         expiryCosts: "Koud terug %@ · compacten ≈%@ · 1 u warm %@",
         compactInstructions: "Bij compacten de samenvatting laten bewaren",
-        compactInstructionsNote: "Wordt meegestuurd met de compacties die CacheCue voor je uitvoert. Laat leeg voor de eigen samenvatting van Claude Code.")
+        compactInstructionsNote: "Wordt meegestuurd met de compacties die CacheCue voor je uitvoert. Laat leeg voor de eigen samenvatting van Claude Code.",
+        adviceNearCompactDetail: "Automatisch compacten is nog ongeveer %@ tokens weg. Het kiest zelf een moment, misschien midden in een taak.",
+        claudeCodeSummarizes: "Claude Code vat deze sessie zelf samen zodra ze stilstaat en gebruikt die samenvatting als de cache koud is geworden. Wil je hier kiezen, zet dan \"idleCompaction\": false in de instellingen van Claude Code.")
 
     static let sv = Strings(
         fiveHourTitle: "5-timmarsgräns", sevenDayTitle: "7-dagarsgräns", used: "Använt", noReading: "Inget värde än",
@@ -2194,7 +2220,7 @@ extension Strings {
         desktopSetupDone: "Klart. Nya sessioner i Claudes skrivbordsapp visas här.",
         desktopSetupNoClaude: "Claude Code hittades inte på den här Macen. Installera först Claudes skrivbordsapp eller Claude Code.",
         setupHide: "Visa inte igen",
-        limitNotReported: "Finns bara i Pro- och Max-planer",
+        limitNotReported: "Finns bara i Pro-, Max- och Ultra-planer",
         coldRewrite: "Kall cache skriver om %@ tokens",
         coldRatio: "%@× priset för att läsa dem varmt",
         coldPrice: "Till API-priser: kallt %@, varmt %@",
@@ -2260,7 +2286,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code komprimerar själv den här sessionen runt %@. Vill du välja här, stäng av Idle compaction i /config.",
         expiryCosts: "Tillbaka kall %@ · komprimera ≈%@ · varm 1 h %@",
         compactInstructions: "Be sammanfattningen behålla vid komprimering",
-        compactInstructionsNote: "Skickas med de komprimeringar CacheCue kör åt dig. Lämna tomt för Claude Codes egen sammanfattning.")
+        compactInstructionsNote: "Skickas med de komprimeringar CacheCue kör åt dig. Lämna tomt för Claude Codes egen sammanfattning.",
+        adviceNearCompactDetail: "Automatisk komprimering är ungefär %@ tokens bort. Den väljer själv sin tidpunkt, kanske mitt i en uppgift.",
+        claudeCodeSummarizes: "Claude Code sammanfattar själv den här sessionen när den är inaktiv och använder sammanfattningen när cachen har blivit kall. Vill du välja här, sätt \"idleCompaction\": false i Claude Codes inställningar.")
 
     static let pl = Strings(
         fiveHourTitle: "Limit 5-godzinny", sevenDayTitle: "Limit 7-dniowy", used: "Użyto", noReading: "Brak odczytu",
@@ -2352,7 +2380,7 @@ extension Strings {
         desktopSetupDone: "Gotowe. Nowe sesje w aplikacji Claude na komputer pojawią się tutaj.",
         desktopSetupNoClaude: "Nie znaleziono Claude Code na tym Macu. Najpierw zainstaluj aplikację Claude na komputer lub Claude Code.",
         setupHide: "Nie pokazuj ponownie",
-        limitNotReported: "Dostępne tylko w planach Pro i Max",
+        limitNotReported: "Dostępne tylko w planach Pro, Max i Ultra",
         coldRewrite: "Wystygnięcie przepisuje %@ tokenów",
         coldRatio: "%@× ceny odczytu na ciepło",
         coldPrice: "Po cenach API: na zimno %@, na ciepło %@",
@@ -2418,7 +2446,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code sam skompaktuje tę sesję około %@. Aby wybierać tutaj, wyłącz Idle compaction w /config.",
         expiryCosts: "Powrót na zimno %@ · kompaktowanie ≈%@ · ciepła 1 h %@",
         compactInstructions: "Przy kompaktowaniu poproś podsumowanie o zachowanie",
-        compactInstructionsNote: "Wysyłane z kompaktowaniami, które CacheCue uruchamia za ciebie. Zostaw puste, by użyć podsumowania samego Claude Code.")
+        compactInstructionsNote: "Wysyłane z kompaktowaniami, które CacheCue uruchamia za ciebie. Zostaw puste, by użyć podsumowania samego Claude Code.",
+        adviceNearCompactDetail: "Do automatycznego kompaktowania zostało około %@ tokenów. Samo wybierze moment, być może w środku zadania.",
+        claudeCodeSummarizes: "Claude Code sam streszcza tę sesję, gdy jest bezczynna, i używa streszczenia, gdy pamięć podręczna wystygnie. Aby wybierać tutaj, ustaw \"idleCompaction\": false w ustawieniach Claude Code.")
 
     static let ru = Strings(
         fiveHourTitle: "Лимит на 5 часов", sevenDayTitle: "Лимит на 7 дней", used: "Использовано", noReading: "Данных пока нет",
@@ -2510,7 +2540,7 @@ extension Strings {
         desktopSetupDone: "Готово. Новые сеансы в настольном приложении Claude появятся здесь.",
         desktopSetupNoClaude: "Claude Code не найден на этом Mac. Сначала установите настольное приложение Claude или Claude Code.",
         setupHide: "Больше не показывать",
-        limitNotReported: "Только для планов Pro и Max",
+        limitNotReported: "Только для планов Pro, Max и Ultra",
         coldRewrite: "Остывший кэш перепишет %@ токенов",
         coldRatio: "В %@ раз дороже чтения из тёплого кэша",
         coldPrice: "По ценам API: холодный %@, тёплый %@",
@@ -2576,7 +2606,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code сам сожмёт эту сессию примерно в %@. Чтобы выбирать здесь, выключите Idle compaction в /config.",
         expiryCosts: "Вернуться к остывшему %@ · сжать ≈%@ · тёплым 1 ч %@",
         compactInstructions: "При сжатии просить сводку сохранить",
-        compactInstructionsNote: "Отправляется вместе со сжатиями, которые CacheCue запускает за вас. Оставьте пустым, чтобы использовать сводку самого Claude Code.")
+        compactInstructionsNote: "Отправляется вместе со сжатиями, которые CacheCue запускает за вас. Оставьте пустым, чтобы использовать сводку самого Claude Code.",
+        adviceNearCompactDetail: "До автосжатия осталось около %@ токенов. Момент оно выберет само, возможно посреди задачи.",
+        claudeCodeSummarizes: "Claude Code сам готовит сводку этой сессии, когда она простаивает, и подставляет её, когда кэш остынет. Чтобы выбирать здесь, укажите \"idleCompaction\": false в настройках Claude Code.")
 
     static let tr = Strings(
         fiveHourTitle: "5 Saatlik Limit", sevenDayTitle: "7 Günlük Limit", used: "Kullanıldı", noReading: "Henüz veri yok",
@@ -2668,7 +2700,7 @@ extension Strings {
         desktopSetupDone: "Tamam. Claude masaüstü uygulamasındaki yeni oturumlar burada görünecek.",
         desktopSetupNoClaude: "Bu Mac'te Claude Code bulunamadı. Önce Claude masaüstü uygulamasını veya Claude Code'u yükleyin.",
         setupHide: "Bir daha gösterme",
-        limitNotReported: "Yalnızca Pro ve Max planlarında sunulur",
+        limitNotReported: "Yalnızca Pro, Max ve Ultra planlarında sunulur",
         coldRewrite: "Soğursa %@ token yeniden yazılır",
         coldRatio: "Sıcakken okuma fiyatının %@ katı",
         coldPrice: "API fiyatlarıyla: soğuk %@, sıcak %@",
@@ -2734,7 +2766,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code bu oturumu yaklaşık %@ saatinde kendisi sıkıştırır. Burada seçmek için /config içinde Idle compaction'ı kapatın.",
         expiryCosts: "Soğuyunca dönüş %@ · sıkıştırma ≈%@ · 1 sa sıcak %@",
         compactInstructions: "Sıkıştırırken özetten korumasını iste",
-        compactInstructionsNote: "CacheCue'nun sizin için çalıştırdığı sıkıştırmalarla gönderilir. Claude Code'un kendi özeti için boş bırakın.")
+        compactInstructionsNote: "CacheCue'nun sizin için çalıştırdığı sıkıştırmalarla gönderilir. Claude Code'un kendi özeti için boş bırakın.",
+        adviceNearCompactDetail: "Otomatik sıkıştırmaya yaklaşık %@ token kaldı. Anını kendi seçer, belki görevin ortasında.",
+        claudeCodeSummarizes: "Claude Code bu oturum boşta kalınca özetini kendisi hazırlar ve önbellek soğuduğunda o özeti kullanır. Burada seçmek için Claude Code ayarlarında \"idleCompaction\": false yapın.")
 
     static let id = Strings(
         fiveHourTitle: "Batas 5 Jam", sevenDayTitle: "Batas 7 Hari", used: "Terpakai", noReading: "Belum ada data",
@@ -2826,7 +2860,7 @@ extension Strings {
         desktopSetupDone: "Selesai. Sesi baru di aplikasi desktop Claude akan muncul di sini.",
         desktopSetupNoClaude: "Claude Code tidak ditemukan di Mac ini. Pasang dulu aplikasi desktop Claude atau Claude Code.",
         setupHide: "Jangan tampilkan lagi",
-        limitNotReported: "Hanya tersedia di paket Pro dan Max",
+        limitNotReported: "Hanya tersedia di paket Pro, Max, dan Ultra",
         coldRewrite: "Jika dingin, %@ token ditulis ulang",
         coldRatio: "%@× harga membacanya saat hangat",
         coldPrice: "Dengan harga API: dingin %@, hangat %@",
@@ -2892,7 +2926,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code akan memadatkan sesi ini sendiri sekitar pukul %@. Untuk memilih di sini, matikan Idle compaction di /config.",
         expiryCosts: "Kembali dingin %@ · padatkan ≈%@ · hangat 1 jam %@",
         compactInstructions: "Saat memadatkan, minta ringkasan menyimpan",
-        compactInstructionsNote: "Dikirim bersama pemadatan yang dijalankan CacheCue untuk Anda. Kosongkan untuk memakai ringkasan Claude Code sendiri.")
+        compactInstructionsNote: "Dikirim bersama pemadatan yang dijalankan CacheCue untuk Anda. Kosongkan untuk memakai ringkasan Claude Code sendiri.",
+        adviceNearCompactDetail: "Pemadatan otomatis tinggal sekitar %@ token lagi. Ia memilih waktunya sendiri, mungkin di tengah tugas.",
+        claudeCodeSummarizes: "Claude Code meringkas sesi ini sendiri saat sesi diam, lalu memakai ringkasan itu ketika cache sudah dingin. Untuk memilih di sini, setel \"idleCompaction\": false di pengaturan Claude Code.")
 
     static let vi = Strings(
         fiveHourTitle: "Giới hạn 5 giờ", sevenDayTitle: "Giới hạn 7 ngày", used: "Đã dùng", noReading: "Chưa có số liệu",
@@ -2984,7 +3020,7 @@ extension Strings {
         desktopSetupDone: "Xong. Các phiên mới trong ứng dụng Claude trên máy tính sẽ hiện ở đây.",
         desktopSetupNoClaude: "Không tìm thấy Claude Code trên máy Mac này. Hãy cài ứng dụng Claude trên máy tính hoặc Claude Code trước.",
         setupHide: "Không hiển thị lại",
-        limitNotReported: "Chỉ có ở gói Pro và Max",
+        limitNotReported: "Chỉ có ở gói Pro, Max và Ultra",
         coldRewrite: "Cache nguội sẽ ghi lại %@ token",
         coldRatio: "Gấp %@ lần giá đọc khi còn ấm",
         coldPrice: "Theo giá API: nguội %@, ấm %@",
@@ -3050,7 +3086,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code sẽ tự nén phiên này vào khoảng %@. Muốn chọn ở đây, hãy tắt Idle compaction trong /config.",
         expiryCosts: "Quay lại khi nguội %@ · nén ≈%@ · giữ ấm 1 giờ %@",
         compactInstructions: "Khi nén, yêu cầu bản tóm tắt giữ lại",
-        compactInstructionsNote: "Được gửi kèm các lần nén CacheCue chạy thay bạn. Để trống để dùng bản tóm tắt của chính Claude Code.")
+        compactInstructionsNote: "Được gửi kèm các lần nén CacheCue chạy thay bạn. Để trống để dùng bản tóm tắt của chính Claude Code.",
+        adviceNearCompactDetail: "Còn khoảng %@ token nữa là tự động nén. Nó tự chọn thời điểm, có thể ngay giữa việc.",
+        claudeCodeSummarizes: "Claude Code tự tóm tắt phiên này khi phiên rảnh và dùng bản tóm tắt đó khi cache đã nguội. Muốn chọn ở đây, hãy đặt \"idleCompaction\": false trong cài đặt của Claude Code.")
 
     static let th = Strings(
         fiveHourTitle: "โควตา 5 ชั่วโมง", sevenDayTitle: "โควตา 7 วัน", used: "ใช้ไป", noReading: "ยังไม่มีข้อมูล",
@@ -3142,7 +3180,7 @@ extension Strings {
         desktopSetupDone: "เสร็จแล้ว เซสชันใหม่ในแอป Claude บนเดสก์ท็อปจะแสดงที่นี่",
         desktopSetupNoClaude: "ไม่พบ Claude Code บน Mac เครื่องนี้ โปรดติดตั้งแอป Claude บนเดสก์ท็อปหรือ Claude Code ก่อน",
         setupHide: "ไม่ต้องแสดงอีก",
-        limitNotReported: "มีเฉพาะแผน Pro และ Max",
+        limitNotReported: "มีเฉพาะแผน Pro, Max และ Ultra",
         coldRewrite: "ถ้าแคชเย็นลง จะต้องเขียนใหม่ %@ โทเค็น",
         coldRatio: "%@ เท่าของราคาอ่านขณะยังอุ่น",
         coldPrice: "ตามราคา API: เย็น %@ อุ่น %@",
@@ -3208,7 +3246,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code จะบีบอัดเซสชันนี้เองราว %@ หากต้องการเลือกที่นี่ ให้ปิด Idle compaction ใน /config",
         expiryCosts: "กลับมาเมื่อแคชเย็น %@ · บีบอัด ≈%@ · อุ่นไว้ 1 ชม. %@",
         compactInstructions: "เมื่อบีบอัด ให้สรุปเก็บไว้",
-        compactInstructionsNote: "ส่งไปพร้อมการบีบอัดที่ CacheCue ทำแทนคุณ เว้นว่างไว้เพื่อใช้สรุปของ Claude Code เอง")
+        compactInstructionsNote: "ส่งไปพร้อมการบีบอัดที่ CacheCue ทำแทนคุณ เว้นว่างไว้เพื่อใช้สรุปของ Claude Code เอง",
+        adviceNearCompactDetail: "อีกราว %@ โทเค็นจะถึงการบีบอัดอัตโนมัติ ซึ่งจะเลือกจังหวะเอง อาจเป็นกลางงาน",
+        claudeCodeSummarizes: "Claude Code จะสรุปเซสชันนี้เองเมื่อเซสชันว่าง และใช้สรุปนั้นเมื่อแคชเย็นแล้ว หากต้องการเลือกที่นี่ ให้ตั้ง \"idleCompaction\": false ในการตั้งค่าของ Claude Code")
 
     static let hi = Strings(
         fiveHourTitle: "5 घंटे की सीमा", sevenDayTitle: "7 दिन की सीमा", used: "उपयोग", noReading: "अभी कोई डेटा नहीं",
@@ -3300,7 +3340,7 @@ extension Strings {
         desktopSetupDone: "हो गया। Claude डेस्कटॉप ऐप के नए सत्र यहाँ दिखेंगे।",
         desktopSetupNoClaude: "इस Mac पर Claude Code नहीं मिला। पहले Claude डेस्कटॉप ऐप या Claude Code इंस्टॉल करें।",
         setupHide: "दोबारा न दिखाएँ",
-        limitNotReported: "केवल Pro और Max प्लान में उपलब्ध",
+        limitNotReported: "केवल Pro, Max और Ultra प्लान में उपलब्ध",
         coldRewrite: "कैश ठंडा होने पर %@ टोकन दोबारा लिखे जाएँगे",
         coldRatio: "गर्म रहते पढ़ने की कीमत का %@ गुना",
         coldPrice: "API कीमतों पर: ठंडा %@, गर्म %@",
@@ -3366,7 +3406,9 @@ extension Strings {
         claudeCodeCompacts: "Claude Code इस सत्र को लगभग %@ पर खुद कॉम्पैक्ट करेगा। यहाँ चुनने के लिए /config में Idle compaction बंद करें।",
         expiryCosts: "ठंडा होने पर लौटना %@ · कॉम्पैक्ट ≈%@ · 1 घंटा गर्म %@",
         compactInstructions: "कॉम्पैक्ट करते समय सारांश से यह रखने को कहें",
-        compactInstructionsNote: "CacheCue आपके लिए जो कॉम्पैक्ट चलाता है, उनके साथ भेजा जाता है। Claude Code के अपने सारांश के लिए खाली छोड़ें।")
+        compactInstructionsNote: "CacheCue आपके लिए जो कॉम्पैक्ट चलाता है, उनके साथ भेजा जाता है। Claude Code के अपने सारांश के लिए खाली छोड़ें।",
+        adviceNearCompactDetail: "ऑटो-कॉम्पैक्ट लगभग %@ टोकन दूर है। वह अपना समय खुद चुनेगा, शायद काम के बीच में।",
+        claudeCodeSummarizes: "यह सत्र निष्क्रिय होने पर Claude Code खुद इसका सारांश बना लेता है और कैश ठंडा होने पर उसी का उपयोग करता है। यहाँ चुनने के लिए Claude Code की सेटिंग में \"idleCompaction\": false रखें।")
 
     static let ar = Strings(
         fiveHourTitle: "حد 5 ساعات", sevenDayTitle: "حد 7 أيام", used: "المستخدم", noReading: "لا توجد قراءة بعد",
@@ -3458,7 +3500,7 @@ extension Strings {
         desktopSetupDone: "تم. ستظهر هنا الجلسات الجديدة في تطبيق Claude لسطح المكتب.",
         desktopSetupNoClaude: "لم يُعثر على Claude Code على هذا الـ Mac. ثبّت أولاً تطبيق Claude لسطح المكتب أو Claude Code.",
         setupHide: "عدم الإظهار مرة أخرى",
-        limitNotReported: "متاح فقط في خطتي Pro وMax",
+        limitNotReported: "متاح فقط في خطط Pro وMax وUltra",
         coldRewrite: "إذا برد الكاش ستُعاد كتابة %@ توكن",
         coldRatio: "%@ ضعف سعر قراءتها وهو دافئ",
         coldPrice: "بأسعار API: بارد %@، دافئ %@",
@@ -3524,5 +3566,7 @@ extension Strings {
         claudeCodeCompacts: "سيضغط Claude Code هذه الجلسة بنفسه نحو %@. لتختار هنا، أوقف Idle compaction في /config.",
         expiryCosts: "العودة بعد أن يبرد %@ · الضغط ≈%@ · دافئ لساعة %@",
         compactInstructions: "عند الضغط، اطلب من الملخص أن يحتفظ بـ",
-        compactInstructionsNote: "يُرسل مع عمليات الضغط التي يشغّلها CacheCue عنك. اتركه فارغًا لاستخدام ملخص Claude Code نفسه.")
+        compactInstructionsNote: "يُرسل مع عمليات الضغط التي يشغّلها CacheCue عنك. اتركه فارغًا لاستخدام ملخص Claude Code نفسه.",
+        adviceNearCompactDetail: "بقي نحو %@ توكن على الضغط التلقائي. سيختار وقته بنفسه، وربما في منتصف المهمة.",
+        claudeCodeSummarizes: "يلخّص Claude Code هذه الجلسة بنفسه عندما تصبح خاملة، ويستخدم الملخص حين يبرد الكاش. لتختار هنا، اضبط \"idleCompaction\": false في إعدادات Claude Code.")
 }
