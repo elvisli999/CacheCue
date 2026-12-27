@@ -1,10 +1,29 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, ModelUsage, Register, SessionUsage } from 'claude-code'
+import type { EngineInterface, ModelUsage, Register, SessionMessage, SessionUsage } from 'claude-code'
 
 import type { CacheStats, Figures, Limit } from '../types'
+import {
+  ARCHIVE_DIR,
+  INDEX_FILE,
+  SETTINGS_FILE,
+  fingerprint,
+  firstLine,
+  indexText,
+  pointerText,
+  projectFolder,
+  readEntries,
+  readSettings,
+  inParts,
+  markdownLines,
+  partName,
+  toRows,
+  withPointer,
+} from './archive'
+import type { Entry } from './archive'
 
 // The plugin draws nothing: it only leaves each session's figures, and what the session is
-// doing, where the CacheCue menu bar app reads them.
+// doing, where the CacheCue menu bar app reads them. Where the person turned that on in the
+// app, it also keeps the conversation a compaction is about to summarize (`archive.ts`).
 const HOUR_MS = 60 * 60 * 1000
 const FIVE_MINUTES_MS = 5 * 60 * 1000
 // The windows only a subscription is told; a gateway's spend limit is kept too.
@@ -12,10 +31,16 @@ const PLAN_WINDOWS = ['five_hour', 'seven_day']
 const LIMIT_KINDS = [...PLAN_WINDOWS, 'spend_limit']
 // What Claude Code notifies about when it is the person's move.
 const WAITING_ON = ['permission_prompt', 'idle_prompt', 'agent_needs_input', 'elicitation_dialog']
+// This plugin's version, as in plugin.json: said in each note, so the menu bar app can tell a
+// session still running an older copy.
+const PLUGIN_VERSION = '0.12.2'
 // Where the menu bar app looks; the terminal's status line command writes here too.
 const SNAPSHOT_DIR = 'Library/Caches/CacheCue'
 // How often the mod looks for something the menu bar app asked of this session.
 const REQUEST_POLL_MS = 20 * 1000
+// Every this many looks, five minutes, a quiet session says it is still looking: the app can
+// then tell a session whose timers have stopped before it counts on one.
+const PULSE_EVERY = 15
 // A request older than this was meant for a moment that has passed.
 const REQUEST_FRESH_S = 180
 // What the mod does when the menu bar app asks; the app asks only of a session that says so.
@@ -127,12 +152,17 @@ async function writeSnapshot($: EngineInterface, isActive: boolean, compactAt: n
       // The project root, which names the session; a shell `cd` mid-session moves cwd, not this.
       cwd: await $.session.root(),
       model_id: await $.session.model(),
+      ...(await claudeCode($)),
       cache: {
         turn_hit: hitPercent(stats.turnRead, stats.turnTotal),
         avg_hit: hitPercent(stats.sumRead, stats.sumTotal),
         expires_at: stats.writeAt === null ? null : Math.round((stats.writeAt + lifetime) / 1000),
         active: isActive,
         ttl: lifetime / 1000,
+        // The last turn's tokens by what each was billed as, for the app's drawing of them.
+        ...(stats.turnTotal > 0 && stats.turnWrite !== undefined && stats.turnInput !== undefined
+          ? { turn: { read: stats.turnRead, write: stats.turnWrite, input: stats.turnInput, output: stats.turnOutput } }
+          : {}),
       },
       limits,
       // The limits are the account's and every session holds its own last reading:
@@ -159,30 +189,52 @@ async function writeSnapshot($: EngineInterface, isActive: boolean, compactAt: n
 // doing, how many turns it has finished, and how its last compaction went. In a terminal
 // this is all the mod writes: the status line command there is never told whether a turn is
 // running or Claude Code is waiting on the person.
+// The Claude Code version the session runs on, for the app to tell versions apart; nothing
+// where the engine does not say.
+async function claudeCode($: EngineInterface): Promise<{ claude_code?: string }> {
+  try {
+    const { base } = await $.session.version()
+
+    return base === undefined ? {} : { claude_code: base }
+  } catch {
+    return {}
+  }
+}
+
 type Note = {
   state: SessionActivity
   turns: number
+  /** Subagents started in the turn now running, or the last one. */
+  agents: number
   compact: Compaction | null
   failed: { at: number; request: string } | null
   warm: Warm | null
   warmFailed: { at: number; request: string; reason: string } | null
   /** Claude Code's own idle compaction will take this session above this many tokens. */
   idleCompactMin: number | null
+  /** When the session came to be doing this, where the note only repeats it; null for now. */
+  since: number | null
 }
 
-async function writeNote($: EngineInterface, note: Note): Promise<void> {
+// Writes the note and answers the time it gives for the state, in epoch seconds.
+async function writeNote($: EngineInterface, note: Note): Promise<number | null> {
   try {
     const home = await $.env.get('HOME')
     if (home === undefined) {
-      return
+      return null
     }
     const id = await $.session.id()
+    const now = Math.round((await $.clock.now()) / 1000)
+    const at = note.since ?? now
     const file = {
       session_id: id,
       state: note.state,
-      at: Math.round((await $.clock.now()) / 1000),
+      at,
+      seen: now,
       turns: note.turns,
       accepts: ACCEPTS,
+      plugin: PLUGIN_VERSION,
+      ...(note.agents > 0 ? { agents: note.agents } : {}),
       ...(note.compact === null ? {} : { compact: note.compact }),
       ...(note.failed === null ? {} : { compact_failed: note.failed }),
       ...(note.warm === null ? {} : { warm: note.warm }),
@@ -190,8 +242,12 @@ async function writeNote($: EngineInterface, note: Note): Promise<void> {
       ...(note.idleCompactMin === null ? {} : { idle_compact: { min_tokens: note.idleCompactMin } }),
     }
     await $.fs.write(`${home}/${SNAPSHOT_DIR}/${id}.state.json`, JSON.stringify(file))
+
+    return at
   } catch (error) {
     $.ui.log(`cachecue: state not written: ${String(error)}`, { to: 'debug' })
+
+    return null
   }
 }
 
@@ -299,6 +355,8 @@ type Live = {
   activity: SessionActivity
   /** Main-thread turns finished since the mod loaded. */
   turns: number
+  /** Subagents started since the main turn now running, or the last one, began. */
+  agents: number
   compaction: Compaction | null
   /** `turns` as the last compaction ended: until a turn follows, the engine has no size of its own. */
   turnsAtCompaction: number | null
@@ -310,22 +368,31 @@ type Live = {
   compactAt: number | null
   /** The request being carried out, and the last one taken up: each is acted on once. */
   carrying: string | null
+  /** What was kept before a compaction the app asked for, while that compaction runs. */
+  prekept: Archived | null
   lastRequest: string | null
   isWatching: boolean
+  /** When the note last gave the state, epoch seconds; null before the first note. */
+  saidAt: number | null
+  /** Looks for a request since the note was last written. */
+  looks: number
 }
 
-function say($: EngineInterface, live: Live, state: SessionActivity): Promise<void> {
+async function say($: EngineInterface, live: Live, state: SessionActivity, since: number | null = null): Promise<void> {
   live.activity = state
-
-  return writeNote($, {
+  live.looks = 0
+  const at = await writeNote($, {
     state,
     turns: live.turns,
+    agents: live.agents,
     compact: live.compaction,
     failed: live.failed,
     warm: live.warm,
     warmFailed: live.warmFailed,
     idleCompactMin: live.idleCompactMin,
+    since,
   })
+  live.saidAt = at ?? live.saidAt
 }
 
 // Keeps a compaction's two sizes. Where the engine recorded none, the context as last
@@ -364,6 +431,187 @@ async function noteCompaction(
   }
 }
 
+// What a compaction's conversation was kept as.
+type Archived = { md: string; dir: string; hash: string; isWhole: boolean }
+
+// The most messages `$.session.messages()` hands over: at that many, older ones may be missing.
+const MESSAGES_MOST = 4096
+
+// What the person said in the menu bar app about keeping conversations: null unless they
+// turned it on. Asked before the conversation is so much as read.
+async function keeping($: EngineInterface): Promise<{ home: string; isMasking: boolean } | null> {
+  const home = await $.env.get('HOME')
+  const told = `${home}/${ARCHIVE_DIR}/${SETTINGS_FILE}`
+  // No such file, nothing kept: the menu bar app writes it when the person says so.
+  if (home === undefined || !(await $.fs.exists(told))) {
+    return null
+  }
+  const { isOn, isMasking } = readSettings(await $.fs.read(told))
+
+  return isOn ? { home, isMasking } : null
+}
+
+async function archiveEntries($: EngineInterface, dir: string): Promise<Entry[]> {
+  const path = `${dir}/${INDEX_FILE}`
+
+  return (await $.fs.exists(path)) ? readEntries(await $.fs.read(path)) : []
+}
+
+// A summary computed ahead of time keeps the conversation as it stood then; the compaction
+// that follows keeps it again with whatever was said since. Where the newer copy begins with
+// every line of the older one, it is written over the older one's files, so the text is on
+// the Mac once and the line the summary already carries still leads to it. Only then: a copy
+// that differs in any line, is in parts, or cannot be read, stays, and the new one sits beside
+// it. Answers the older copy's line of the index, or null. (Nothing is removed: `$.fs.remove`
+// is missing from the Claude Code versions this plugin still loads in.)
+async function earlierCopy($: EngineInterface, dir: string, entries: Entry[], trigger: string, body: string): Promise<Entry | null> {
+  const last = entries.at(-1)
+  // One already used by the compaction it was made for is that compaction's copy, and stays.
+  if (trigger === 'precompute' || last === undefined || last.trigger !== 'precompute' || last.parts !== undefined || last.then !== undefined) {
+    return null
+  }
+  try {
+    const path = `${dir}/${last.jsonl}`
+    if (!(await $.fs.exists(path))) {
+      return null
+    }
+    const text = await $.fs.read(path)
+    // Past its first line, which says what the file is.
+    const older = text.slice(text.indexOf('\n') + 1).replace(/\n$/, '')
+
+    return older !== '' && body.startsWith(older) ? last : null
+  } catch {
+    return null
+  }
+}
+
+// Keeps the conversation a compaction is about to summarize: every message and every tool
+// call, as the model read them. Answers where it was kept, or null where the person has not
+// turned keeping on in the menu bar app, or it could not be written. It never fails the
+// compaction it runs before.
+async function archive(
+  $: EngineInterface,
+  messages: readonly SessionMessage[],
+  trigger: string,
+  isWhole = true,
+): Promise<Archived | null> {
+  try {
+    const told = await keeping($)
+    if (told === null || messages.length === 0) {
+      return null
+    }
+    const { home, isMasking } = told
+    const id = await $.session.id()
+    const cwd = (await $.session.root()) ?? ''
+    const dir = `${home}/${ARCHIVE_DIR}/${projectFolder(cwd)}/${id}`
+    const tally = { masked: 0 }
+    const rows = toRows(messages, isMasking, tally)
+    const lines = rows.map(row => JSON.stringify(row))
+    const hash = fingerprint(lines.join('\n'))
+    const entries = await archiveEntries($, dir)
+    // An ahead-of-time compaction and the one that follows it are handed the same conversation.
+    const same = entries.find(entry => entry.hash === hash)
+    if (same !== undefined) {
+      // The compaction a copy was made ahead of has come: that copy is spoken for.
+      if (same.trigger === 'precompute' && trigger !== 'precompute' && same.then === undefined) {
+        same.then = trigger
+        await $.fs.write(`${dir}/${INDEX_FILE}`, indexText(id, cwd, entries))
+      }
+
+      return { md: `${dir}/${same.md}`, dir, hash, isWhole }
+    }
+    const { base } = await $.session.version()
+    const earlier = await earlierCopy($, dir, entries, trigger, lines.join('\n'))
+    // Example: `2026-12-26T14-32-05Z-manual`. A name already taken (two compactions in one
+    // second) moves on a second, so that neither copy is written over the other.
+    let moment = await $.clock.now()
+    let at = earlier?.at ?? ''
+    let stem = earlier?.md.replace(/\.md$/, '') ?? ''
+    while (earlier === null) {
+      at = `${new Date(moment).toISOString().slice(0, 19)}Z`
+      stem = `${at.replace(/:/g, '-')}-${trigger}`
+      const name = `${stem}.md`
+      if (!entries.some(entry => entry.md === name) && !(await $.fs.exists(`${dir}/${name}`))) {
+        break
+      }
+      moment += 1000
+    }
+    const heading = { id, cwd, at, trigger, version: base ?? '', masked: tally.masked, ...(isWhole ? {} : { isCut: true }) }
+    // One file holds 4 MiB at most: a longer conversation is kept as several, in order.
+    const word = inParts([firstLine(heading, rows.length), ...lines])
+    const readable = inParts(markdownLines(rows, heading))
+    for (const [index, text] of word.entries()) {
+      await $.fs.write(`${dir}/${partName(stem, index + 1, 'jsonl')}`, `${text}\n`)
+    }
+    for (const [index, text] of readable.entries()) {
+      const others = readable.map((_, part) => partName(stem, part + 1, 'md')).join(', ')
+      const note = readable.length > 1 ? `> Part ${index + 1} of ${readable.length} of one conversation, in order: ${others}\n\n` : ''
+      await $.fs.write(`${dir}/${partName(stem, index + 1, 'md')}`, note + text)
+    }
+    const parts = Math.max(word.length, readable.length)
+    // Read again: another compaction may have added its line while these files were written.
+    // The line of a copy written over is replaced: its files now hold this conversation.
+    const listed = (await archiveEntries($, dir)).filter(entry => entry.md !== `${stem}.md`)
+    listed.push({
+      at,
+      // The files keep the name they were given; what was kept in them last is said beside it.
+      trigger: earlier?.trigger ?? trigger,
+      ...(earlier === null ? {} : { then: trigger }),
+      messages: rows.length,
+      masked: tally.masked,
+      md: `${stem}.md`,
+      jsonl: `${stem}.jsonl`,
+      ...(parts > 1 ? { parts } : {}),
+      hash,
+    })
+    await $.fs.write(`${dir}/${INDEX_FILE}`, indexText(id, cwd, listed))
+
+    return { md: `${dir}/${stem}.md`, dir, hash, isWhole }
+  } catch (error) {
+    $.ui.log(`cachecue: conversation not kept: ${String(error)}`, { to: 'debug' })
+
+    return null
+  }
+}
+
+// Adds a compaction's two sizes to its line of the index, once they are known.
+async function noteSizes($: EngineInterface, kept: Archived, before: number | undefined, after: number | undefined): Promise<void> {
+  try {
+    const entries = await archiveEntries($, kept.dir)
+    const entry = entries.find(found => found.hash === kept.hash)
+    if (entry === undefined || (before === undefined && after === undefined)) {
+      return
+    }
+    if (before !== undefined) {
+      entry.tokens_before = before
+    }
+    if (after !== undefined) {
+      entry.tokens_after = after
+    }
+    await $.fs.write(`${kept.dir}/${INDEX_FILE}`, indexText(await $.session.id(), (await $.session.root()) ?? '', entries))
+  } catch (error) {
+    $.ui.log(`cachecue: sizes not added to the archive's index: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+// The main conversation as it stands, kept before a compaction the mod itself starts.
+// Where keeping is off the conversation is not read at all.
+async function keepBefore($: EngineInterface): Promise<Archived | null> {
+  try {
+    if ((await keeping($)) === null) {
+      return null
+    }
+    const messages = await $.session.messages()
+    if (!Array.isArray(messages)) {
+      return null
+    }
+
+    return await archive($, messages, 'plugin', messages.length < MESSAGES_MOST)
+  } catch {
+    return null
+  }
+}
+
 // Compacts the conversation because the menu bar app asked: the person turned that on
 // for this session there. `$.session.compact` is the direct call; a session with no
 // interface of its own (the desktop app's) refuses it and runs the command instead.
@@ -371,14 +619,22 @@ async function compactFor($: EngineInterface, live: Live, request: string, instr
   live.carrying = request
   try {
     let direct: Awaited<ReturnType<typeof $.session.compact>> | null = null
+    // The mod's own call does not come through its own hook: what the hook would keep is
+    // kept here. Run as a command instead, the hook finds the same conversation already kept.
+    const kept = await keepBefore($)
+    live.prekept = kept
     try {
       direct = await $.session.compact(instructions === undefined ? undefined : { instructions })
     } catch {
       await $.command.run({ command: 'compact', ...(instructions === undefined ? {} : { args: instructions }) })
     }
     if (direct !== null && direct.skip === undefined) {
-      // The mod's own call does not come through its own hook.
       await noteCompaction($, live, 'plugin', direct.tokensBefore, direct.tokensAfter)
+      if (kept !== null) {
+        await noteSizes($, kept, direct.tokensBefore, direct.tokensAfter)
+        // Goes to the model with the next turn, as a reminder under the plugin's name.
+        await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: pointerText(kept.md) }] } })
+      }
     }
   } catch (error) {
     $.ui.log(`cachecue: compaction asked for did not run: ${String(error)}`, { to: 'debug' })
@@ -388,6 +644,7 @@ async function compactFor($: EngineInterface, live: Live, request: string, instr
     live.failed = { at: Math.round((await $.clock.now()) / 1000), request }
     await say($, live, live.activity)
   }
+  live.prekept = null
   live.carrying = null
 }
 
@@ -430,6 +687,11 @@ function watchRequests($: EngineInterface, live: Live): void {
     }
     void (async () => {
       try {
+        // The same note again, with only its `seen` moved: the state is as old as it was.
+        live.looks += 1
+        if (live.looks >= PULSE_EVERY && live.saidAt !== null) {
+          await say($, live, live.activity, live.saidAt)
+        }
         const request = await pendingRequest($)
         if (request !== null && request.id !== live.lastRequest) {
           live.lastRequest = request.id
@@ -451,6 +713,7 @@ export const register: Register = on => {
     isWorking: false,
     activity: 'idle',
     turns: 0,
+    agents: 0,
     compaction: null,
     turnsAtCompaction: null,
     failed: null,
@@ -459,8 +722,11 @@ export const register: Register = on => {
     idleCompactMin: null,
     compactAt: null,
     carrying: null,
+    prekept: null,
     lastRequest: null,
     isWatching: false,
+    saidAt: null,
+    looks: 0,
   }
 
   on('session.start', async ($, e, next) => {
@@ -478,7 +744,8 @@ export const register: Register = on => {
 
     // Loaded mid-session, the last turn's hit rate is still on the live window.
     const stats = await read($, cache)
-    if (stats.turnTotal === 0) {
+    // What a mod older than 0.12.0 stored has no split of the turn's tokens: read it again.
+    if (stats.turnTotal === 0 || stats.turnWrite === undefined) {
       const { context } = await $.session.usage({ breakdown: 'summary' })
       const last = context.breakdown?.apiUsage
       if (last) {
@@ -487,6 +754,8 @@ export const register: Register = on => {
           turnRead: last.cache_read_input_tokens,
           turnTotal: inputTokens(last),
           turnOutput: last.output_tokens,
+          turnWrite: last.cache_creation_input_tokens,
+          turnInput: last.input_tokens,
         }))
       }
     }
@@ -519,6 +788,7 @@ export const register: Register = on => {
     // Read through a cast, since the builds before 2.1.299 do not declare the field.
     if ((e as { agentId?: string }).agentId === undefined) {
       live.isWorking = true
+      live.agents = 0
       await say($, live, 'running')
       await writeSnapshot($, true, live.compactAt)
     }
@@ -540,6 +810,8 @@ export const register: Register = on => {
           sumRead: held.sumRead + usage.cache_read_input_tokens,
           sumTotal: held.sumTotal + total,
           turnOutput: usage.output_tokens,
+          turnWrite: usage.cache_creation_input_tokens,
+          turnInput: usage.input_tokens,
           writeAt: usage.cache_creation_input_tokens > 0 ? at : held.writeAt,
         }))
         live.turns += 1
@@ -558,15 +830,45 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // How many subagents a turn starts, since a turn that fans out is where a limit goes
+  // fastest. Only counted: the spawn itself is handed on as it came.
+  on('agent.spawn', async ($, e, next) => {
+    live.agents += 1
+    await say($, live, live.activity, live.saidAt)
+
+    return next(e)
+  })
+
   // Every compaction of the main conversation, whoever asked for it. The event carries the
-  // conversation itself: it is handed on untouched, and only its two sizes are kept.
+  // conversation itself: it is handed on untouched, and only its two sizes are kept. Where
+  // the person turned keeping on in the menu bar app, it is first saved on this Mac, and
+  // one line after the summary says where. A summary computed ahead of time gets the line
+  // as well: it is kept for the compaction that comes, and if this hook hears that one too
+  // the line is replaced, not doubled. Nothing after `next` may fail: the `.catch` below
+  // would run the compaction a second time.
   on('session.compact', async ($, e, next) => {
+    const isMain = e.agentId === undefined
+    // A compaction the app asked for, run as a command, comes through here with the
+    // conversation already kept: a whole copy is not made twice.
+    const before = live.carrying === null ? null : live.prekept
+    const kept = !isMain ? null : before !== null && before.isWhole ? before : await archive($, e.messages, e.trigger)
     const result = await next(e)
-    if (e.agentId === undefined && e.trigger !== 'precompute' && result.skip === undefined) {
+    if (!isMain || result.skip !== undefined) {
+      return result
+    }
+    // Computed ahead of time, a summary stands only once the compaction that uses it comes.
+    if (e.trigger !== 'precompute') {
       await noteCompaction($, live, e.trigger, result.tokensBefore, result.tokensAfter)
     }
-
-    return result
+    if (kept === null) {
+      return result
+    }
+    await noteSizes($, kept, result.tokensBefore, result.tokensAfter)
+    try {
+      return { ...result, messages: withPointer(result.messages, kept.md) }
+    } catch {
+      return result
+    }
   }).catch((_, e, next) => next(e))
 
   // Claude Code's own notifications say when it is the person's move.

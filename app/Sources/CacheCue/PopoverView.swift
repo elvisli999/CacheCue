@@ -35,6 +35,7 @@ struct SegmentedProgressBar: View {
                         Capsule()
                             .fill(LinearGradient(colors: [tint, tint.opacity(0.85)], startPoint: .leading, endPoint: .trailing))
                             .frame(width: geometry.size.width * CGFloat(fill))
+                            .animation(.spring(response: 0.7, dampingFraction: 0.85), value: fill)
                     }
                 }
                 .frame(height: 4)
@@ -137,6 +138,8 @@ struct Pill: View {
         Text(text)
             .font(.rounded(9, .bold))
             .foregroundColor(tint)
+            // A pill is one short line: in a tight row it shrinks before it wraps.
+            .lineLimit(1).minimumScaleFactor(0.75)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(Capsule().fill(tint.opacity(0.09)))
@@ -157,6 +160,8 @@ struct Figure: View {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 LevelMark(level: level, size: size * 0.55)
                 Text(value).font(.rounded(size, .bold)).monospacedDigit().foregroundColor(tint)
+                    .contentTransition(.numericText())
+                    .animation(.easeOut(duration: 0.4), value: value)
             }
             Text(caption).font(.rounded(9, .medium)).foregroundColor(.secondaryText)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -209,6 +214,7 @@ struct ChoiceRow<Value: Hashable>: View {
                         Text(option.label)
                             .font(.rounded(10, isChosen ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundColor(isChosen ? .brandAccent : .secondaryText)
+                            .padding(.horizontal, 3)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                             .background(
@@ -579,6 +585,8 @@ struct LimitCard: View {
     var isNotReported = false
     /// Where the present rate of use leads, in words.
     var paceLine: String?
+    /// Said when the reading is old: the limits are also used where this app cannot see.
+    var readLine: String?
     /// Where the bar would stand under even use, 0 to 1.
     var mark: Double?
 
@@ -605,6 +613,9 @@ struct LimitCard: View {
                     }
                     if let dollars = limit?.dollarsText {
                         Text(dollars).font(.rounded(10, .semibold)).monospacedDigit().foregroundColor(.secondaryText)
+                    }
+                    if let readLine {
+                        Text(readLine).font(.rounded(10)).monospacedDigit().foregroundColor(.secondaryText)
                     }
                     if let paceLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -636,6 +647,8 @@ struct SessionCard: View {
     var onMiss: (() -> Void)?
     /// What to do as this session's cache is about to go cold; nil where nothing is offered.
     var beforeExpiry: Binding<BeforeExpiry>?
+    /// The plugin loaded in this session is older than the one the app carries.
+    var needsPluginReload = false
     var isPreview = false
 
     private var cacheTint: Color {
@@ -725,11 +738,37 @@ struct SessionCard: View {
                     }
                 }
 
+                // Context: how far along to automatic compaction.
+                VStack(alignment: .leading, spacing: 5) {
+                    RunwayBar(session: session, strings: strings, isRunning: session.cache == .active)
+                    // The bigger the context, the more of the limit each turn takes.
+                    if let share = session.turnShareLine(strings) {
+                        Text(share).font(.rounded(10)).monospacedDigit().foregroundColor(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let agents = session.agentsLine(strings) {
+                        Text(agents).font(.rounded(10)).monospacedDigit()
+                            .foregroundColor((session.agentsThisTurn ?? 0) >= SessionView.agentsAnnounced ? .tone(.warn) : .secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // Automatic compaction picks its own moment: said while there is still time to pick one.
+                    if let forecast = session.turnsToCompactLine(strings) {
+                        Text(forecast).font(.rounded(10)).monospacedDigit()
+                            .foregroundColor(session.isCompactionNear ? .tone(.warn) : .secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+
                 // Cache: its lifetime running down.
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Glyph(symbol: cacheMark == .warn || cacheMark == .crit ? cacheMark.clockSymbol : "clock.arrow.circlepath", size: 10)
-                            .foregroundColor(cacheTint)
+                    HStack(alignment: .center, spacing: 8) {
+                        CacheRing(
+                            fraction: session.cacheFraction, tint: cacheFill, isRunning: session.cache == .active,
+                            isClosing: cacheMark == .warn || cacheMark == .crit && session.cache != .expired)
+                            .overlay(
+                                Glyph(symbol: cacheMark == .warn || cacheMark == .crit ? cacheMark.clockSymbol : "clock.arrow.circlepath", size: 10)
+                                    .foregroundColor(cacheTint))
                         Text(cacheHeadline).font(.rounded(20, .bold)).monospacedDigit()
                             .foregroundColor(session.cache == .unknown ? .secondaryText : .primary)
                         Text(cacheCaption).font(.rounded(10, .medium)).foregroundColor(.secondaryText)
@@ -742,10 +781,14 @@ struct SessionCard: View {
                     }
                     // Read as one: the time left, what it is, which clock.
                     .accessibilityElement(children: .combine)
-                    SegmentedProgressBar(value: session.cacheFraction, tint: cacheFill)
                     if let note = session.shortCacheLine(strings, isSubscription: isSubscription) {
                         Text(note).font(.rounded(10)).foregroundColor(.secondaryText).fixedSize(horizontal: false, vertical: true)
                     }
+                }
+
+                // The last turn: where its tokens went, and what each kind weighs on the bill.
+                if let flow = session.turnFlow {
+                    TurnFlowDiagram(flow: flow, strings: strings, isRunning: session.cache == .active)
                 }
 
                 HStack(spacing: 0) {
@@ -788,33 +831,10 @@ struct SessionCard: View {
                     .buttonStyle(.plain)
                 }
 
-                // Context window.
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(strings.context).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
-                        Spacer()
-                        Text("\(Format.tokens(session.contextTokens)) / \(Format.tokens(session.contextWindow))")
-                            .font(.rounded(10, .semibold)).monospacedDigit()
-                        if let percent = session.contextPercent {
-                            let level = Format.level(percent, warn: 60, crit: 85)
-                            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                LevelMark(level: level)
-                                Text("\(Int(percent.rounded()))%").font(.rounded(10, .bold)).monospacedDigit()
-                                    .foregroundColor(.tone(level))
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    SegmentedProgressBar(
-                        value: (session.contextPercent ?? 0) / 100,
-                        tint: .toneFill(Format.level(session.contextPercent ?? 0, warn: 60, crit: 85)))
-                    // The bigger the context, the more of the limit each turn takes.
-                    if let share = session.turnShareLine(strings) {
-                        Text(share).font(.rounded(10)).monospacedDigit().foregroundColor(.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                if needsPluginReload {
+                    Text(strings.autoCompactNeedsPlugin).font(.rounded(10)).foregroundColor(.tone(.warn))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-
                 if let beforeExpiry {
                     VStack(alignment: .leading, spacing: 5) {
                         ChoiceRow(
@@ -829,7 +849,7 @@ struct SessionCard: View {
                         }
                         if let line = session.beforeExpiryLine(strings, choice: beforeExpiry.wrappedValue, now: Date()) {
                             let status = AutoCompact.status(of: session, choice: beforeExpiry.wrappedValue)
-                            let isTrouble = status == .needsPlugin || status == .failed || status == .warmFailed
+                            let isTrouble = [.needsPlugin, .failed, .warmFailed, .noAnswer].contains(status)
                             Text(line)
                                 .font(.rounded(10)).monospacedDigit()
                                 .foregroundColor(isTrouble ? .tone(.warn) : .secondaryText)
@@ -873,9 +893,11 @@ struct OtherSessionRow: View {
                     .foregroundColor(.secondaryText)
                 }
                 HStack(spacing: 3) {
-                    Glyph(symbol: session.cacheLevel.clockSymbol)
-                    Text(session.cache.shortText).font(.rounded(10, .semibold)).monospacedDigit()
+                    MiniRing(fraction: session.cacheFraction, tint: .toneFill(session.cacheLevel, default: .secondaryText))
+                    Text(session.cache.shortText).font(.rounded(10, .semibold)).monospacedDigit().lineLimit(1)
                 }
+                // The ring is wider than the clock it replaced: the countdown keeps its one line.
+                .fixedSize()
                 .foregroundColor(.tone(session.cacheLevel, default: .secondaryText))
                 .frame(minWidth: 44, alignment: .trailing)
                 Text(session.costUSD.map { String(format: "$%.2f", $0) } ?? "--")
@@ -931,7 +953,10 @@ struct LedgerCard: View {
     let strings: Strings
     /// Opens a lesson by its id.
     let open: (String) -> Void
+    var isPreview = false
     @AppStorage("ledgerExpanded") private var isExpanded = false
+    @State private var isReportCopied = false
+    @State private var isCopied = false
 
     var body: some View {
         Card {
@@ -960,6 +985,45 @@ struct LedgerCard: View {
                         if let compacts = week.compactLine(strings) {
                             row("arrow.down.right.and.arrow.up.left", compacts) { open("compact-cost") }
                         }
+                        if let elsewhere = week.elsewhereLine(strings) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Glyph(symbol: "arrow.up.right.circle", weight: .bold).foregroundColor(.secondaryText)
+                                Text(elsewhere).font(.rounded(10, .semibold)).monospacedDigit()
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        if let went = week.limitProjectsLine {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(strings.ledgerLimitWent).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
+                                Text(went).font(.rounded(10)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        if let surprises = week.surpriseLine(strings) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Glyph(symbol: "exclamationmark.triangle", weight: .bold).foregroundColor(.tone(.warn))
+                                Text(surprises).font(.rounded(10, .semibold)).monospacedDigit()
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 4)
+                                Button(isReportCopied ? strings.shareCopied : strings.copyReport) {
+                                    if !isPreview {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString(week.surpriseReport, forType: .string)
+                                    }
+                                    isReportCopied = true
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { isReportCopied = false }
+                                }
+                                .buttonStyle(.plain).font(.rounded(10, .semibold)).foregroundColor(.brandAccent)
+                            }
+                        }
+                        if let growth = week.versionGrowthLine(strings) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Glyph(symbol: "chart.line.uptrend.xyaxis", weight: .bold).foregroundColor(.secondaryText)
+                                Text(growth).font(.rounded(10, .semibold)).monospacedDigit()
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                        }
                         if let hit = week.hit {
                             HStack(spacing: 2) {
                                 Text(strings.avgHit).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
@@ -980,6 +1044,20 @@ struct LedgerCard: View {
                     }
                 }
                 if isExpanded {
+                    if !week.isEmpty {
+                        Button {
+                            isCopied = isPreview || ShareCard.copy(week: week, strings: strings)
+                            if !isPreview { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { isCopied = false } }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Glyph(symbol: isCopied ? "checkmark" : "square.on.square", size: 10, weight: .bold)
+                                Text(isCopied ? strings.shareCopied : strings.shareWeek).font(.rounded(10, .semibold))
+                            }
+                            .foregroundColor(.brandAccent)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text(strings.ledgerPrivacy).font(.rounded(9)).foregroundColor(.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1257,6 +1335,19 @@ struct PopoverView: View {
     /// How many tickets have a reply from support not opened yet; mirrors `support.unread`.
     var unreadReplies = 0
 
+    /// What has been kept of conversations before compaction, and what the person may do about it.
+    var archive = Archive.Usage()
+    var syncArchive: () -> Void = {}
+    var trashArchive: (Int?) -> Void = { _ in }
+    var revealArchive: () -> Void = {}
+    /// The off-screen render of keeping conversations: the one-time offer, and the settings with it on.
+    var previewsArchive = false
+    /// The off-screen render of the first page with conversations already kept.
+    var previewsMemory = false
+
+    /// The version of the plugin inside this app, to tell a session running an older one.
+    static let carriedPluginVersion = PluginSetup.bundledVersion(resources: Bundle.main.resourceURL)
+
     @State private var page: Page?
     /// Lesson ids already opened, comma-separated.
     @AppStorage("readLessons") private var readLessons = ""
@@ -1280,7 +1371,13 @@ struct PopoverView: View {
     @AppStorage(Preferences.alertQuotaKey) private var alertsOnQuota = false
     @AppStorage(Preferences.alertLeadKey) private var alertLeadMinutes = Int(Alerts.defaultLead / 60)
     @AppStorage(Preferences.waitingMarkKey) private var marksWaiting = true
+    @AppStorage(Preferences.warmLargeKey) private var warmsLarge = false
+    @AppStorage(Preferences.warmLargeTokensKey) private var warmLargeSize = Preferences.defaultWarmLargeSize
     @AppStorage(Preferences.compactInstructionsKey) private var compactInstructions = Preferences.defaultCompactInstructions
+    @AppStorage(Preferences.archiveKey) private var archives = false
+    @AppStorage(Preferences.archiveRedactKey) private var archiveRedacts = true
+    @AppStorage(Preferences.archiveAskedKey) private var archiveAsked = false
+    @AppStorage(Preferences.archiveLargeToldKey) private var archiveLargeTold = false
     /// macOS refused the notifications an alert needs.
     @State private var notificationsDenied = false
 
@@ -1308,6 +1405,53 @@ struct PopoverView: View {
         return false
     }
     /// Limits arrive with a session's first response; before that their absence says nothing.
+    /// Offered once, and only where a session carries the plugin that would do the keeping.
+    private var showsArchiveOffer: Bool {
+        if previewsMemory { return false }
+        if previewsArchive { return true }
+        return !isPreview && !archives && !archiveAsked && summary.every.contains { $0.hasNote }
+    }
+
+    private func setArchive(_ isOn: Bool) {
+        archives = isOn
+        archiveAsked = true
+        syncArchive()
+    }
+
+    /// Everything kept is a lot to move on one click: asked once more, with how much it is.
+    private func confirmTrashingAll() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "\(strings.archiveTrash): \(strings.archiveAll)"
+        alert.informativeText = String(format: strings.archiveUsage, archive.compactions, Archive.sizeText(archive.bytes))
+        alert.addButton(withTitle: strings.archiveTrash)
+        alert.addButton(withTitle: strings.cancel)
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { trashArchive(nil) }
+    }
+
+    /// The choices for moving what was kept to the Trash: by age, then everything.
+    private var archiveTrashMenu: some View {
+        Menu {
+            ForEach(Archive.ages, id: \.self) { days in
+                Button(String(format: strings.archiveOlder, days)) { trashArchive(days) }
+            }
+            Button(strings.archiveAll, action: confirmTrashingAll)
+        } label: {
+            Text(strings.archiveTrash).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    private var archiveUsageLine: some View {
+        Text(String(format: strings.archiveUsage, archive.compactions, Archive.sizeText(archive.bytes)))
+            .font(.rounded(10)).monospacedDigit()
+            .foregroundColor(archive.isLarge ? .tone(.warn) : .secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var hasAnsweredSession: Bool { (summary.current?.contextTokens ?? 0) > 0 }
     private var lessons: [Lesson] { Guide.lessons(language) }
     private var read: Set<String> { Set(readLessons.split(separator: ",").map(String.init)) }
@@ -1378,29 +1522,38 @@ struct PopoverView: View {
             if let updater {
                 UpdateBanner(updater: updater, strings: strings)
             }
-            if let current = summary.current {
+            if showsArchiveOffer {
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Text(strings.archiveAsk).font(.rounded(11)).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            HideButton(strings: strings) { archiveAsked = true }
+                        }
+                        Button(strings.archiveTurnOn) { setArchive(true) }
+                            .buttonStyle(.plain).font(.rounded(11, .bold)).foregroundColor(.brandAccent)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(Color.brandAccent.opacity(0.09)))
+                    }
+                }
+            } else if archives && archive.isLarge && !archiveLargeTold && !isPreview {
+                // Nothing kept is ever removed for the person: past this size they are told, once.
+                Card {
+                    HStack(spacing: 8) {
+                        archiveUsageLine
+                        Spacer(minLength: 4)
+                        archiveTrashMenu
+                        HideButton(strings: strings) { archiveLargeTold = true }
+                    }
+                }
+            }
+            // The context bar says how far compaction is; the advice shows once there is something to do.
+            if let current = summary.current, current.advice.kind != .running, current.advice.kind != .notNeeded {
                 AdviceCard(
                     advice: current.advice, strings: strings,
                     coldLine: current.coldLine(strings),
                     priceLine: current.coldPriceLine(strings, isSubscription: summary.isSubscription),
                     onWhy: Guide.lessonID(for: current.advice.kind).map { id in { open(id) } })
-            }
-            if summary.showsSpendLimit {
-                // A gateway's spend limit stands in for the two windows a subscription has.
-                LimitCard(
-                    title: strings.spendLimitTitle, symbol: "dollarsign.circle.fill", limit: summary.spendLimit,
-                    strings: strings)
-            } else {
-                // A plan with a weekly limit and no 5-hour one (a verified Ultra account) has no card to leave empty.
-                if summary.fiveHour != nil || summary.sevenDay == nil {
-                    LimitCard(
-                        title: strings.fiveHourTitle, symbol: "bolt.fill", limit: summary.fiveHour, strings: strings,
-                        isNotReported: hasAnsweredSession, paceLine: summary.fiveHour?.paceLine(strings, now: Date()))
-                }
-                LimitCard(
-                    title: strings.sevenDayTitle, symbol: "calendar", limit: summary.sevenDay, strings: strings,
-                    isNotReported: hasAnsweredSession, paceLine: summary.sevenDay?.paceLine(strings, now: Date()),
-                    mark: summary.sevenDay?.evenMark)
             }
             if let current = summary.current {
                 SessionCard(
@@ -1410,10 +1563,16 @@ struct PopoverView: View {
                     beforeExpiry: AutoCompact.isOffered(for: current)
                         ? Binding(get: { choices[current.id] ?? .leave }, set: { setChoice(current.id, $0) })
                         : nil,
+                    needsPluginReload: current.needsPluginReload(bundled: PopoverView.carriedPluginVersion),
                     isPreview: isPreview)
             } else {
                 emptyState
             }
+            if previewsMemory || (archives && !showsArchiveOffer && archive.compactions > 0) {
+                MemoryCard(
+                    archive: archive, strings: strings, language: language, reveal: revealArchive)
+            }
+            limits
             if !summary.others.isEmpty {
                 Card {
                     VStack(alignment: .leading, spacing: 9) {
@@ -1433,7 +1592,7 @@ struct PopoverView: View {
                 }
             }
             if summary.current != nil {
-                LedgerCard(week: week, strings: strings, open: open)
+                LedgerCard(week: week, strings: strings, open: open, isPreview: isPreview)
             }
             if showsTerminalSetup {
                 SetupCard(
@@ -1458,6 +1617,32 @@ struct PopoverView: View {
         }
     }
 
+    @ViewBuilder private var limits: some View {
+        if summary.showsSpendLimit {
+            // A gateway's spend limit stands in for the two windows a subscription has.
+            LimitCard(
+                title: strings.spendLimitTitle, symbol: "dollarsign.circle.fill", limit: summary.spendLimit,
+                strings: strings)
+        } else {
+            let now = Date()
+            // A plan with a weekly limit and no 5-hour one (a verified Ultra account) has no row to leave empty.
+            let fiveHour = summary.fiveHour != nil || summary.sevenDay == nil
+                ? [LimitsCard.Row(
+                    id: "five", title: strings.fiveHourTitle, limit: summary.fiveHour,
+                    paceLine: summary.fiveHour?.paceLine(strings, now: now),
+                    readLine: summary.fiveHour?.readAgoLine(strings, now: now))]
+                : []
+            LimitsCard(
+                rows: fiveHour + [
+                    LimitsCard.Row(
+                        id: "seven", title: strings.sevenDayTitle, limit: summary.sevenDay,
+                        paceLine: summary.sevenDay?.paceLine(strings, now: now),
+                        readLine: summary.sevenDay?.readAgoLine(strings, now: now), mark: summary.sevenDay?.evenMark),
+                ],
+                strings: strings, isNotReported: hasAnsweredSession)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             BrandMark()
@@ -1478,8 +1663,20 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
             } else if shown == .dashboard {
                 Text("CacheCue").font(.system(.headline, design: .rounded))
+                    .lineLimit(1).fixedSize()
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
+                Spacer(minLength: 4)
+                if summary.waitingCount > 0 {
+                    HStack(spacing: 3) {
+                        Glyph(symbol: "hand.raised.fill", size: 9)
+                        Text("\(summary.waitingCount)").font(.rounded(9, .bold)).monospacedDigit()
+                    }
+                    .foregroundColor(.tone(.warn))
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(Color.tone(.warn).opacity(0.09)))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(strings.waitingForYou): \(summary.waitingCount)")
+                }
                 Pill(
                     text: sessionCount == 0 ? strings.idle : String(format: strings.activeCount, sessionCount),
                     tint: sessionCount == 0 ? .secondaryText : .brandAccent)
@@ -1655,6 +1852,22 @@ struct PopoverView: View {
             settingsGroup(strings.settingsSessions) {
                 footerSwitch(strings.followUrgent, isOn: $followsUrgent)
                 footerSwitch(strings.waitingMark, isOn: $marksWaiting)
+                HStack(spacing: 8) {
+                    footerSwitch(String(format: strings.keepLargeWarm, "\(warmLargeSize)k"), isOn: $warmsLarge)
+                    if warmsLarge && !isPreview {
+                        Menu {
+                            ForEach(Preferences.warmLargeSizes, id: \.self) { size in
+                                Button("\(size)k") { warmLargeSize = size }
+                            }
+                        } label: {
+                            Glyph(symbol: "chevron.up.chevron.down", size: 9, weight: .bold).foregroundColor(.secondaryText)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .accessibilityLabel(String(format: strings.keepLargeWarm, "\(warmLargeSize)k"))
+                    }
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.compactInstructions).font(.rounded(11, .semibold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -1673,6 +1886,25 @@ struct PopoverView: View {
                     }
                     Text(strings.compactInstructionsNote).font(.rounded(10)).foregroundColor(.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                footerSwitch(
+                    strings.archiveToggle, isOn: Binding(get: { archives || previewsArchive }, set: { setArchive($0) }))
+                if archives || previewsArchive {
+                    footerSwitch(
+                        strings.archiveRedact,
+                        isOn: Binding(get: { archiveRedacts }, set: { archiveRedacts = $0; syncArchive() }))
+                }
+                // What was kept stays reachable after keeping is turned off.
+                if archives || previewsArchive || archive.compactions > 0 {
+                    HStack(spacing: 10) {
+                        archiveUsageLine
+                        Spacer(minLength: 0)
+                        if !isPreview {
+                            Button(strings.archiveReveal, action: revealArchive)
+                                .buttonStyle(.plain).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
+                            archiveTrashMenu
+                        }
+                    }
                 }
             }
             settingsGroup(strings.settingsNotifications) {

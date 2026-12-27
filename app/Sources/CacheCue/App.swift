@@ -13,6 +13,8 @@ final class UsageModel: ObservableObject {
     private let defaults = UserDefaults.standard
     private var snapshots: [Snapshot] = []
     private var states: [String: SessionState] = [:]
+    /// Requests the app left that no plugin has answered yet, by session.
+    private var pending: [String: Double] = [:]
     private var ticks = 0
 
     /// Limit readings and daily totals, kept on this Mac; written at most once a minute.
@@ -20,6 +22,48 @@ final class UsageModel: ObservableObject {
     private var history: History
     private var savedHistory: History
     private var lastSave = Date.distantPast
+
+    /// What the plugin has kept of conversations before compaction, where the person turned
+    /// that on: counted by names and sizes, never opened.
+    @Published private(set) var archive = Archive.Usage()
+    private let archiveDirectory = Archive.directory(home: FileManager.default.homeDirectoryForCurrentUser)
+    /// Seconds between two counts of the archive, and between two rounds of compressing old copies.
+    private static let archiveCountEvery = 300
+    private static let archiveTidyEvery = 86400
+    /// When the latest compaction any session told of happened, in epoch seconds.
+    private var lastCompactionSeen: Double = 0
+
+    /// Tells the plugin what the person chose about keeping conversations, then counts again.
+    func syncArchive() {
+        try? Archive.write(Preferences.archiveSettings, to: archiveDirectory)
+        countArchive(tidying: false)
+    }
+
+    /// Moves kept sessions to the Trash: those whose latest compaction is older than `days`, or all.
+    func trashArchive(olderThan days: Int?) {
+        let cutoff = days.map { Date().addingTimeInterval(-Double($0) * 86400) }
+        let directory = archiveDirectory
+        // A year of compactions is thousands of files: listed and moved off the main thread.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            Archive.trash(Archive.sessions(in: directory, keptBefore: cutoff))
+            let usage = Archive.usage(in: directory)
+            Task { @MainActor in self?.archive = usage }
+        }
+    }
+
+    func revealArchive() {
+        NSWorkspace.shared.open(archiveDirectory)
+    }
+
+    /// Off the main thread: a year of compactions is thousands of files.
+    private func countArchive(tidying: Bool) {
+        let directory = archiveDirectory
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            if tidying { Archive.compress(in: directory, now: Date()) }
+            let usage = Archive.usage(in: directory)
+            Task { @MainActor in self?.archive = usage }
+        }
+    }
 
     /// The session kept in view by choice; nil follows whichever did something last.
     private var pinned: String? {
@@ -35,31 +79,39 @@ final class UsageModel: ObservableObject {
     /// The sessions the person lets the app compact, or keep warm, before their cache goes cold.
     @Published private(set) var autoCompacted = Preferences.autoCompactSessions
     @Published private(set) var keptWarm = Preferences.keepWarmSessions
+    /// The sessions the person chose to leave alone, against a default that would keep them warm.
+    @Published private(set) var left = Preferences.leftSessions
 
     /// What the person chose for each session that has a choice other than leaving it.
+    /// Where they made none, a large session is kept warm if they turned that default on.
     var choices: [String: BeforeExpiry] {
-        var choices: [String: BeforeExpiry] = [:]
-        for id in keptWarm { choices[id] = .warm }
-        for id in autoCompacted { choices[id] = .compact }
-        return choices
+        var explicit: [String: BeforeExpiry] = [:]
+        for id in left { explicit[id] = .leave }
+        for id in keptWarm { explicit[id] = .warm }
+        for id in autoCompacted { explicit[id] = .compact }
+        return AutoCompact.choices(explicit: explicit, sessions: summary.every, warmAbove: Preferences.warmAbove)
     }
 
     func setChoice(_ sessionID: String, _ choice: BeforeExpiry) {
         if choice == .compact { autoCompacted.insert(sessionID) } else { autoCompacted.remove(sessionID) }
         if choice == .warm { keptWarm.insert(sessionID) } else { keptWarm.remove(sessionID) }
+        if choice == .leave { left.insert(sessionID) } else { left.remove(sessionID) }
         saveChoices()
     }
 
     private func saveChoices() {
         defaults.set(autoCompacted.sorted(), forKey: Preferences.autoCompactKey)
         defaults.set(keptWarm.sorted(), forKey: Preferences.keepWarmKey)
+        defaults.set(left.sorted(), forKey: Preferences.leaveKey)
     }
 
     private func summarize(_ now: Date) -> Summary {
         var summary = Summary(
-            snapshots: snapshots, now: now, pinned: pinned, states: states, followsUrgent: Preferences.followsUrgent)
+            snapshots: snapshots, now: now, pinned: pinned, states: states, followsUrgent: Preferences.followsUrgent,
+            pending: pending)
         summary.setPace(from: history, now: now)
         summary.setTurnShares(from: history)
+        summary.setForecast(from: history)
         return summary
     }
 
@@ -84,6 +136,9 @@ final class UsageModel: ObservableObject {
         Notifier.shared.start(strings: .of(Language.resolve(choice: defaults.string(forKey: Preferences.languageKey))))
         Notifier.shared.showSession = { [weak self] id in self?.pin(id) }
         Notifier.shared.act = { [weak self] id, action in self?.send(action, to: id, at: Date()) }
+        // The word for the plugin is written again at every launch: the folder may have been moved or emptied.
+        try? Archive.write(Preferences.archiveSettings, to: archiveDirectory)
+        countArchive(tidying: true)
         // .common keeps the countdown moving while the popover is open.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -99,6 +154,7 @@ final class UsageModel: ObservableObject {
         if isReading {
             snapshots = SnapshotStore.load(from: directory)
             states = SnapshotStore.loadStates(from: directory)
+            pending = SnapshotStore.pendingRequests(in: directory)
             history.record(snapshots: snapshots, states: states, fiveHour: summary.fiveHour, now: now)
         }
         summary = summarize(now)
@@ -117,6 +173,14 @@ final class UsageModel: ObservableObject {
         }
         announce(now)
         if isReading { actWhereAsked(now) }
+        // Counted on a slow clock, and at once when a session says it was just compacted.
+        let compacted = summary.every.compactMap { $0.lastCompact?.at }.max() ?? 0
+        let isNewlyCompacted = compacted > lastCompactionSeen
+        lastCompactionSeen = max(lastCompactionSeen, compacted)
+        // Counted with keeping off too: what was kept before stays on the Mac, and stays in sight.
+        if ticks % UsageModel.archiveCountEvery == 0 || isNewlyCompacted {
+            countArchive(tidying: ticks % UsageModel.archiveTidyEvery == 0)
+        }
     }
 
     /// Leaves a request for each session whose cache is about to go cold, of those the person
@@ -124,9 +188,10 @@ final class UsageModel: ObservableObject {
     private func actWhereAsked(_ now: Date) {
         // A session no longer on record is no longer asked about.
         let known = Set(snapshots.map(\.sessionID))
-        if !autoCompacted.isSubset(of: known) || !keptWarm.isSubset(of: known) {
+        if !autoCompacted.isSubset(of: known) || !keptWarm.isSubset(of: known) || !left.isSubset(of: known) {
             autoCompacted.formIntersection(known)
             keptWarm.formIntersection(known)
+            left.formIntersection(known)
             saveChoices()
         }
         let answered = states.values.flatMap {
@@ -135,7 +200,7 @@ final class UsageModel: ObservableObject {
         SnapshotStore.clearRequests(
             in: directory, answered: Set(answered.compactMap { $0 }), now: now, life: AutoCompact.requestLife)
         let choices = self.choices
-        guard !choices.isEmpty else { return }
+        guard choices.values.contains(where: { $0 != .leave }) else { return }
         let stored = defaults.dictionary(forKey: Preferences.autoCompactLedgerKey) as? [String: Double] ?? [:]
         var ledger = stored
         let due = AutoCompact.due(sessions: summary.every, choices: choices, ledger: &ledger)
@@ -167,9 +232,12 @@ final class UsageModel: ObservableObject {
         let stored = defaults.data(forKey: Preferences.alertLedgerKey)
             .flatMap { try? JSONDecoder().decode(AlertLedger.self, from: $0) } ?? AlertLedger()
         var ledger = stored
-        let due = Alerts.due(
+        var due = Alerts.due(
             sessions: summary.every, limits: summary.limits, now: now, lead: Preferences.alertLead,
             cache: isCacheOn, quota: isQuotaOn, ledger: &ledger)
+        due += Alerts.usageDue(
+            rise: history.weeklyRise(now: now), spender: history.topSpender(sessions: snapshots, now: now),
+            sessions: summary.every, quota: isQuotaOn, ledger: &ledger)
         if ledger != stored {
             defaults.set(try? JSONEncoder().encode(ledger), forKey: Preferences.alertLedgerKey)
         }
@@ -177,7 +245,12 @@ final class UsageModel: ObservableObject {
         let strings = Strings.of(Language.resolve(choice: defaults.string(forKey: Preferences.languageKey)))
         for alert in due {
             let session = summary.every.first { $0.id == alert.sessionID }
-            Notifier.shared.post(alert, strings: strings, actions: session.map(AutoCompact.actions(for:)) ?? [])
+            var actions = session.map(AutoCompact.actions(for:)) ?? []
+            // Keeping the cache warm does nothing for a context that is nearly full.
+            if case .compactionNear = alert { actions.removeAll { $0 == .warm } }
+            // A turn fanning out is running: nothing can be done to its cache from here.
+            if case .manyAgents = alert { actions = [] }
+            Notifier.shared.post(alert, strings: strings, actions: actions)
         }
     }
 }
@@ -192,7 +265,9 @@ struct UsageBarApp: App {
             PopoverView(
                 summary: model.summary, week: model.week, updater: updater, pin: model.pin,
                 choices: model.choices, setChoice: model.setChoice, support: support,
-                isShowingSupport: support.isPresented, unreadReplies: support.unread.count)
+                isShowingSupport: support.isPresented, unreadReplies: support.unread.count,
+                archive: model.archive, syncArchive: model.syncArchive, trashArchive: model.trashArchive,
+                revealArchive: model.revealArchive)
                 .background(Material.regular)
         } label: {
             Image(nsImage: MenuBarLabel.image(for: model.summary, marksWaiting: Preferences.showsWaitingMark))
@@ -289,6 +364,11 @@ enum Entry {
             }
             return
         }
+        // `--render-share <file.png>` draws the week's picture, as the ledger's button copies it.
+        if let file = value(after: "--render-share") {
+            Render.writeShare(history.week(now: Date()), strings: .of(language), to: URL(fileURLWithPath: file))
+            return
+        }
         // `--render-icon <file.png>` draws the app icon at 1024 points, for the build script.
         if let file = value(after: "--render-icon") {
             Render.writeIcon(to: URL(fileURLWithPath: file))
@@ -319,6 +399,13 @@ enum Entry {
             let isSetupPage = name == "setup" || name == "kept"
             let page: Page = isSupportPage || isSetupPage ? .dashboard
                 : name.map { $0 == "guide" ? .guide : $0 == "about" ? .about : $0 == "settings" ? .settings : .lesson($0) } ?? .dashboard
+            // `--forecast <turns>` draws the session in view that many turns from automatic compaction.
+            var summary = summary
+            if let turns = value(after: "--forecast").flatMap(Int.init) { summary.current?.turnsToCompact = turns }
+            // `--flow` draws the session in view with a sample turn's tokens.
+            if arguments.contains("--flow") {
+                summary.current?.turnTokens = .init(read: 318_000, write: 4_200, input: 60, output: 1_800)
+            }
             Render.write(
                 summary, to: URL(fileURLWithPath: folder), dark: arguments.contains("--dark"), language: language,
                 page: page, support: support, name: name, week: history.week(now: Date()),
@@ -330,12 +417,21 @@ enum Entry {
                 // `--unread` draws a reply from support waiting; `--contrast` the system's "Increase
                 // contrast"; `--no-color` its "Differentiate without colour".
                 unread: arguments.contains("--unread") || name == "reply" ? 1 : 0,
-                contrast: arguments.contains("--contrast"), marksLevels: arguments.contains("--no-color"))
+                contrast: arguments.contains("--contrast"), marksLevels: arguments.contains("--no-color"),
+                // `--archive` draws the offer to keep conversations, and the settings with keeping on.
+                archive: arguments.contains("--archive") || arguments.contains("--memory")
+                    ? Archive.Usage(
+                        compactions: 37, bytes: 412_000_000,
+                        recent: (0..<Archive.recentShown).map {
+                            Archive.Kept(at: Date().addingTimeInterval(Double($0 - Archive.recentShown) * 21_600), trigger: "auto")
+                        })
+                    : nil,
+                memory: arguments.contains("--memory"))
             return
         }
         // Anything else on the command line is a mistake, not a reason to open the app.
         if arguments.count > 1 {
-            print("usage: CacheCue [statusline [--then <command>] | setup-statusline [--keep | --force | --remove] | status --json | --dump | --render <folder> | --render-icon <file.png> | --login-status]")
+            print("usage: CacheCue [statusline [--then <command>] | setup-statusline [--keep | --force | --remove] | status --json | --dump | --render <folder> | --render-share <file.png> | --render-icon <file.png> | --login-status]")
             exit(64)
         }
         // One menu bar item is enough: a second launch leaves the first in place.
@@ -354,7 +450,7 @@ enum Render {
     static func write(
         _ summary: Summary, to folder: URL, dark: Bool, language: Language, page: Page, support: SupportModel? = nil,
         name: String? = nil, week: Week = Week(), choices: [String: BeforeExpiry] = [:], unread: Int = 0,
-        contrast: Bool = false, marksLevels: Bool = false
+        contrast: Bool = false, marksLevels: Bool = false, archive: Archive.Usage? = nil, memory: Bool = false
     ) {
         Palette.forcesStrong = contrast
         let appearance = NSAppearance(
@@ -373,6 +469,7 @@ enum Render {
         }
         if page == .dashboard, support != nil || name == "setup" || name == "kept", let name { suffix = "\(name)-" + suffix }
         if unread > 0, name != "reply" { suffix = "unread-" + suffix }
+        if archive != nil { suffix = (memory ? "memory-" : "archive-") + suffix }
         if contrast { suffix += "-contrast" }
         if marksLevels { suffix += "-nocolor" }
 
@@ -382,8 +479,10 @@ enum Render {
                 summary: summary, week: week, isPreview: true, previewLanguage: language, initialPage: page,
                 choices: choices, support: support,
                 isShowingSupport: support?.isPresented ?? false, unreadReplies: unread,
+                archive: archive ?? Archive.Usage(), previewsArchive: archive != nil, previewsMemory: memory,
                 previewsSetup: name == "setup", previewsKept: name == "kept")
                 .environment(\.forcesLevelMarks, marksLevels)
+                .environment(\.standsStill, true)
                 .background(backdrop)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(16)
@@ -404,6 +503,10 @@ enum Render {
             }
             save(strip, to: folder.appendingPathComponent("label-\(suffix).png"), scale: 4)
         }
+    }
+
+    static func writeShare(_ week: Week, strings: Strings, to url: URL) {
+        save(ShareCard.image(week: week, strings: strings), to: url, scale: 2)
     }
 
     /// The app icon: a terracotta crescent inside a faint corona, on a dark rounded tile.

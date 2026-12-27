@@ -132,7 +132,8 @@ final class SummaryTests: XCTestCase {
         let urgent = Summary(snapshots: snapshots, now: now, followsUrgent: true)
         XCTAssertEqual(urgent.current?.id, "big")
         XCTAssertTrue(urgent.isUrgent)
-        XCTAssertEqual(urgent.others.map(\.id), ["latest", "smaller"])
+        // The rest are listed by who wants attention first: the other one about to go cold, then the latest.
+        XCTAssertEqual(urgent.others.map(\.id), ["smaller", "latest"])
         // The person's own choice still wins.
         let pinned = Summary(snapshots: snapshots, now: now, pinned: "smaller", followsUrgent: true)
         XCTAssertEqual(pinned.current?.id, "smaller")

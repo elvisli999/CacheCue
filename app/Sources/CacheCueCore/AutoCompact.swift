@@ -52,6 +52,16 @@ public enum AutoCompact {
         return (session.acceptsWarm ? [.warm] : []) + (session.acceptsCompact ? [.compact] : [])
     }
 
+    /// A session compacted and not used since has nothing new to compact: doing it again an
+    /// hour later, and every hour after, would only summarize the summary. Example: compacted
+    /// to 144k and still at 144k → left alone; at 151k → someone has been back.
+    static func hasGrownSinceCompaction(_ session: SessionView) -> Bool {
+        guard let last = session.lastCompact else { return true }
+        // Until the next response the size after is not known, and nothing has been added.
+        guard let after = last.after else { return false }
+        return session.contextTokens > after
+    }
+
     /// One request to make now.
     public struct Due: Equatable {
         public var session: SessionView
@@ -71,7 +81,7 @@ public enum AutoCompact {
             else { continue }
             switch choice {
             case .compact:
-                guard session.acceptsCompact, left <= lead else { continue }
+                guard session.acceptsCompact, left <= lead, hasGrownSinceCompaction(session) else { continue }
             case .warm:
                 guard session.acceptsWarm, left <= warmLead, (session.lastWarm?.count ?? 0) < maxWarms else { continue }
             case .leave:
@@ -100,12 +110,45 @@ public enum AutoCompact {
         case warmFailed
         /// Claude Code compacts the session itself, at about this moment (epoch seconds).
         case claudeCode(at: Double?)
+        /// A request has waited this long with no word from the plugin: the session may be asleep.
+        case noAnswer
+    }
+
+    /// A plugin awake looks for requests every twenty seconds; past this, none is looking.
+    public static let answerWait: TimeInterval = 60
+    /// A quiet session's plugin says every five minutes that it is still looking. Two of those
+    /// missed, and a minute over, and its timers are taken to have stopped.
+    public static let pulseWait: TimeInterval = 660
+
+    /// The plugin in this session has stopped looking for requests: nothing the app asks will
+    /// be carried out until the session is used again. Only a plugin that says when it last
+    /// looked can be told asleep, and a turn in flight is never asleep.
+    public static func isAsleep(_ session: SessionView) -> Bool {
+        guard let quiet = session.quietFor, session.cache != .active else { return false }
+        return quiet > pulseWait
+    }
+
+    /// What stands for each session: the person's own choice, and where they made none, keeping
+    /// warm for a session at or above `warmAbove` tokens, if they turned that on (nil is off).
+    public static func choices(
+        explicit: [String: BeforeExpiry], sessions: [SessionView], warmAbove: Double?
+    ) -> [String: BeforeExpiry] {
+        guard let warmAbove else { return explicit }
+        var choices = explicit
+        for session in sessions where choices[session.id] == nil {
+            if isOffered(for: session), session.acceptsWarm, session.contextTokens >= warmAbove {
+                choices[session.id] = .warm
+            }
+        }
+        return choices
     }
 
     public static func status(of session: SessionView, choice: BeforeExpiry) -> Status {
         if isTakenByClaudeCode(session) {
             return .claudeCode(at: session.expiresAt.map { $0 - claudeCodeLead })
         }
+        if let waited = session.unansweredFor, waited >= answerWait { return .noAnswer }
+        if choice != .leave, isAsleep(session) { return .noAnswer }
         switch choice {
         case .leave:
             return .armed
@@ -132,6 +175,7 @@ extension SessionView {
             return source == "terminal"
                 ? String(format: strings.claudeCodeCompacts, at.map(time) ?? "--:--") : strings.claudeCodeSummarizes
         case .needsPlugin: return strings.autoCompactNeedsPlugin
+        case .noAnswer: return strings.noAnswer
         case .armed:
             switch choice {
             case .leave: return nil

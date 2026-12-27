@@ -7,6 +7,9 @@ export type CacheStats = {
   sumTotal: number
   /** Output tokens of the last main-thread turn. */
   turnOutput: number
+  /** Tokens the last main-thread turn wrote to the cache, and its input that was neither read nor written. Absent in what a mod older than 0.12.0 stored. */
+  turnWrite?: number
+  turnInput?: number
   /** When a turn last wrote to the prompt cache, in epoch milliseconds. */
   writeAt: number | null
 }

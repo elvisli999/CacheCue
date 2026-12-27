@@ -24,7 +24,9 @@ public enum StatusLine {
         let cache = object(input["prompt_cache"])
 
         let read = number(usage["cache_read_input_tokens"]) ?? 0
-        let total = read + (number(usage["cache_creation_input_tokens"]) ?? 0) + (number(usage["input_tokens"]) ?? 0)
+        let written = number(usage["cache_creation_input_tokens"]) ?? 0
+        let fresh = number(usage["input_tokens"]) ?? 0
+        let total = read + written + fresh
 
         var limits: [String: Snapshot.Limit] = [:]
         for kind in ["five_hour", "seven_day", "spend_limit"] {
@@ -68,15 +70,17 @@ public enum StatusLine {
             sessionID: sessionID,
             cwd: object(input["workspace"])["project_dir"] as? String ?? input["cwd"] as? String,
             cache: .init(
-                turnHit: total > 0 ? Int((read * 100 / total).rounded()) : nil,
-                avgHit: number(cache["hit_ratio"]).map { Int(($0 * 100).rounded()) },
+                turnHit: total > 0 ? Format.whole((read * 100 / total).rounded()) : nil,
+                avgHit: number(cache["hit_ratio"]).map { Format.whole(($0 * 100).rounded()) },
                 expiresAt: number(cache["expires_at"]),
                 active: false,
                 ttl: ttl,
                 recacheTokens: number(cache["recache_tokens_if_cold"]),
-                misses: number(cache["misses"]).map { Int($0) },
+                misses: number(cache["misses"]).map(Format.whole),
                 missRecacheTokens: number(cache["miss_recache_tokens"]),
-                lastMissCauses: object(cache["last_miss_cause"])["causes"] as? [String]),
+                lastMissCauses: object(cache["last_miss_cause"])["causes"] as? [String],
+                turn: total > 0
+                    ? .init(read: read, write: written, input: fresh, output: number(usage["output_tokens"]) ?? 0) : nil),
             limits: limits,
             limitsAt: limitsAt,
             context: .init(
@@ -93,6 +97,7 @@ public enum StatusLine {
             effort: text(object(input["effort"])["level"]),
             fast: input["fast_mode"] as? Bool,
             worktree: text(object(input["worktree"])["name"]) ?? text(object(input["workspace"])["git_worktree"]))
+        snapshot.claudeCode = text(input["version"])
         // Stamped anew only when a figure moved, so `updatedAt` reads "this session last
         // did something" and the app can tell which session is the live one.
         if snapshot != previous {

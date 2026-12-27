@@ -120,6 +120,11 @@ public enum PluginSetup {
         (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
+    /// The version of the plugin this app carries in its bundle; nil for a build without one.
+    public static func bundledVersion(resources: URL?) -> String? {
+        bundled(resources: resources).flatMap(version(inMarketplace:))
+    }
+
     /// The version of the plugin in a marketplace folder laid out as this app carries it.
     static func version(inMarketplace folder: URL) -> String? {
         json(folder.appendingPathComponent("plugin/.claude-plugin/plugin.json"))?["version"] as? String

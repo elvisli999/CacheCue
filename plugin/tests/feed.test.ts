@@ -113,6 +113,7 @@ test('leaves a snapshot for the menu bar, marked active while a turn runs', asyn
       expires_at: (START + 62 * MINUTE) / 1000,
       active: false,
       ttl: 3600,
+      turn: { read: 9_400, write: 500, input: 100, output: 9_600 },
     },
     limits: {
       five_hour: { used: 2.3, resets_at: (START + 276 * MINUTE) / 1000 },
@@ -139,8 +140,8 @@ test('in a terminal it says what the session is doing and leaves the figures to 
     '/Users/t/Library/Caches/CacheCue/s1.state.json',
   ])
   expect(states(written)).toEqual([
-    { session_id: 's1', state: 'running', at: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'] },
-    { session_id: 's1', state: 'idle', at: (START + MINUTE) / 1000, turns: 1, accepts: ['compact', 'warm', 'instructions'] },
+    { session_id: 's1', state: 'running', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
+    { session_id: 's1', state: 'idle', at: (START + MINUTE) / 1000, seen: (START + MINUTE) / 1000, turns: 1, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
   ])
 })
 
@@ -184,7 +185,7 @@ test('a prompt for permission marks the session as waiting; other notifications 
 
   await $.classic.Notification({ message: 'Claude needs your permission', notification_type: 'permission_prompt' })
   expect(states(written)).toEqual([
-    { session_id: 's1', state: 'waiting', at: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'] },
+    { session_id: 's1', state: 'waiting', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
   ])
 })
 
@@ -582,4 +583,41 @@ test('the snapshot says where automatic compaction starts, when the engine can t
   expect(last(written.filter(file => !file.path.endsWith('.state.json')))).toMatchObject({
     context: { tokens: 68_600, window: 1_000_000, compact_at: 400_000 },
   })
+})
+
+test('a quiet session says every five minutes that it is still looking, without making its state any newer', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const written: Written[] = []
+  answerUsage(on, usage(), { surface: 'terminal', written })
+  await $.session.start({ ...START_INPUT, surface: 'terminal' })
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.turn.complete(turn())
+  await clock.advance(4 * MINUTE)
+  expect(states(written)).toHaveLength(2)
+  await clock.advance(MINUTE)
+
+  expect(states(written).at(-1)).toMatchObject({ state: 'idle', at: START / 1000, seen: (START + 5 * MINUTE) / 1000 })
+})
+
+test('says how many subagents the turn has started, and starts over with the next turn', async ($, on) => {
+  mock.clock(on, { now: START })
+  const written: Written[] = []
+  answerUsage(on, usage(), { written })
+  answerRequest(on, null)
+  on('session.version', () => ({ value: { version: '2.1.358', base: '2.1.358', builtAt: '2026-12-24T00:00:00Z' } }))
+  on('settings.read', () => ({ value: {} }))
+  on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }) as never)
+  await $.session.start(START_INPUT)
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  const spawn = { tool_use_id: 'u1', prompt: 'look', description: 'look', subagentType: 'Explore', parentModel: 'claude-opus-5-5' }
+  await $.agent.spawn(spawn as never)
+  await $.agent.spawn(spawn as never)
+  expect(states(written).at(-1)).toMatchObject({ state: 'running', agents: 2 })
+  // The snapshot says which Claude Code this is.
+  await $.turn.complete(turn())
+  expect(last(written.filter(file => !file.path.endsWith('.state.json')))).toMatchObject({ claude_code: '2.1.358' })
+  expect(states(written).at(-1)).toMatchObject({ state: 'idle', agents: 2 })
+
+  await $.turn.start({ text: 'again', turnId: 't2' })
+  expect(states(written).at(-1)).not.toHaveProperty('agents')
 })

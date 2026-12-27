@@ -28,6 +28,42 @@ enum Preferences {
     static let compactInstructionsKey = "compactInstructions"
     static let defaultCompactInstructions = "Keep file paths, decisions and the reasons for them, and unfinished work."
 
+    /// The ids of the sessions the person chose to leave alone, which stands against the default below.
+    static let leaveKey = "leaveSessions"
+    /// Keeping every large session warm unless told otherwise; off until the person turns it on.
+    static let warmLargeKey = "warmLargeSessions"
+    /// The size, in thousands of tokens, from which that applies.
+    static let warmLargeTokensKey = "warmLargeThousands"
+    static let warmLargeSizes = [100, 200, 400]
+    static let defaultWarmLargeSize = 200
+
+    /// Keeping each conversation on this Mac before it is compacted; off until the person turns it on.
+    static let archiveKey = "archiveCompactions"
+    /// Masking what looks like a credential in what is kept; on unless turned off.
+    static let archiveRedactKey = "archiveRedact"
+    /// The person has answered the one-time offer to turn keeping on.
+    static let archiveAskedKey = "archiveAsked"
+    /// The person has been told once that what is kept has grown large.
+    static let archiveLargeToldKey = "archiveLargeTold"
+
+    /// What the plugin is to be told about keeping conversations.
+    static var archiveSettings: Archive.Settings {
+        let defaults = UserDefaults.standard
+        return Archive.Settings(
+            on: defaults.bool(forKey: archiveKey), redact: defaults.object(forKey: archiveRedactKey) as? Bool ?? true)
+    }
+
+    static var leftSessions: Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: leaveKey) ?? [])
+    }
+
+    /// The size in tokens from which a session is kept warm by default; nil while that is off.
+    static var warmAbove: Double? {
+        guard UserDefaults.standard.bool(forKey: warmLargeKey) else { return nil }
+        let size = UserDefaults.standard.integer(forKey: warmLargeTokensKey)
+        return Double(warmLargeSizes.contains(size) ? size : defaultWarmLargeSize) * 1000
+    }
+
     static var showsWaitingMark: Bool {
         UserDefaults.standard.object(forKey: waitingMarkKey) as? Bool ?? true
     }

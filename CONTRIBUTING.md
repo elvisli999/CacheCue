@@ -32,6 +32,6 @@ To look at a change to the popover without opening the menu, `CacheCue --render 
 - **No credentials and no transcripts.** CacheCue works only from what Claude Code hands to a status line command or a plugin.
 - **Nothing drawn inside Claude Code.**
 - **No new network requests**, and nothing done in a session the person did not choose.
-- `CacheCueCore` has no UI code and no dependencies; rules and prices live there, in one place, with tests.
+- `CacheCueCore` has no UI code and no package dependencies (it uses Foundation and the system's own zlib); rules and prices live there, in one place, with tests.
 - Every string goes in `Localization.swift`, in all 20 languages. A machine translation is fine as a start: say so in the pull request.
 - The snapshot files are a contract between the app and the plugin: fields are added, never changed.

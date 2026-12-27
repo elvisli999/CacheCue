@@ -58,6 +58,21 @@ final class AutoCompactTests: XCTestCase {
         XCTAssertEqual(ledger, [:])
     }
 
+    func testASessionCompactedAndNotUsedSinceIsNotCompactedAgain() {
+        func due(_ tokens: Double, after: Double?) -> Bool {
+            var ledger: [String: Double] = [:]
+            let compacted = note(compact: .init(at: at - 3300, before: 310_000, after: after, trigger: "manual", request: "r1"))
+            return !AutoCompact.due(
+                sessions: [session(tokens: tokens, state: compacted)], choices: ["a": .compact], ledger: &ledger).isEmpty
+        }
+        // An hour after the app compacted it to 144k, the cache is about to go cold again.
+        XCTAssertFalse(due(144_000, after: 144_000))
+        // The size after is not known yet: nothing has been added either.
+        XCTAssertFalse(due(144_000, after: nil))
+        // Someone came back and the conversation grew.
+        XCTAssertTrue(due(151_000, after: 144_000))
+    }
+
     func testOnlyWhereThePersonTurnedItOnAndThePluginCanDoIt() {
         func due(_ session: SessionView, choices: [String: BeforeExpiry] = ["a": .compact]) -> Bool {
             var ledger: [String: Double] = [:]
@@ -264,11 +279,13 @@ final class AutoCompactTests: XCTestCase {
     }
 
     func testASessionTheListHasNoRoomForIsWatchedAllTheSame() {
-        // Seven sessions, and the idle one about to go cold is the oldest of them.
-        let busy = (1...6).map { snapshot("s\($0)", expiresIn: 3000, updatedAgo: Double($0) * 10) }
+        // Eleven sessions, and the idle one about to go cold is the oldest of them: it is listed
+        // ahead of the busier ones, and those the list has no room for are still on record.
+        let busy = (1...10).map { snapshot("s\($0)", expiresIn: 3000, updatedAgo: Double($0) * 10) }
         let summary = Summary(snapshots: busy + [snapshot()], now: now, states: ["a": note()])
-        XCTAssertFalse(summary.sessions.contains { $0.id == "a" })
-        XCTAssertEqual(summary.unlisted.map(\.id), ["a"])
+        XCTAssertEqual(summary.others.first?.id, "a")
+        XCTAssertEqual(summary.unlisted.map(\.id), ["s9", "s10"])
+        XCTAssertEqual(summary.every.count, 11)
         var ledger: [String: Double] = [:]
         XCTAssertEqual(AutoCompact.due(sessions: summary.every, choices: ["a": .compact], ledger: &ledger).map(\.session.id), ["a"])
         var alerts = AlertLedger()

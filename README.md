@@ -24,7 +24,9 @@ Or download [CacheCue.dmg](https://github.com/elvisli999/CacheCue/releases/lates
 - **A clock on every session's cache.** With several sessions open, the one about to go cold comes first.
 - **What going cold costs.** The tokens the next message would rewrite, the multiple over reading them warm, and the price at API rates.
 - **When to `/compact`.** One line of advice for the session in view, with the reason, and a button that copies the command.
+- **How close auto-compact is.** About how many turns are left before Claude Code compacts on its own, so the moment stays yours to pick.
 - **This week.** Cold starts, unexpected cache rebuilds, what compacting saved, and cost by project.
+- **Where the limit went.** Which projects used your 5-hour limit, a warning when the weekly limit is going fast or one turn starts many subagents, and a list of cache breaks nothing explains that you can copy into a bug report.
 
 ## What it can do for you
 
@@ -36,15 +38,19 @@ Each session has a choice for when its cache is about to go cold, and nothing ha
 
 A notification before a cache goes cold, off until you turn it on, carries the same two buttons.
 
+And one switch for every session, off until you turn it on:
+
+- **Save conversations before compaction.** Before any compaction (yours, Claude Code's own, or one CacheCue runs) the full conversation is written to a folder on your Mac, and one line after the summary tells Claude where to look when a detail is missing. No skill or hook to set up. Nothing is sent anywhere, and nothing is deleted for you.
+
 ## What it never does
 
 - **No credentials.** It never reads your Claude login, Keychain items or cookies.
-- **No transcripts.** It works only from the figures Claude Code hands to a status line command or a plugin.
-- **Nothing drawn inside Claude Code.** No status line, no band. Everything is in the menu bar.
+- **No transcripts, unless you ask it to keep them.** It works only from the figures Claude Code hands to a status line command or a plugin. If you turn on *Save conversations before compaction*, the plugin writes the conversation being compacted to a folder on your Mac. The app never opens those files, and nothing in them is sent anywhere.
+- **Nothing drawn inside Claude Code.** No status line, no band. Everything is in the menu bar. (With saving on, one line of text follows each compaction's summary, for Claude to read.)
 - **No network for your sessions.** The app goes online only to check for updates, and for support tickets you send yourself.
 
 <p>
-  <img src="docs/screenshots/popover-en-light.png" width="300" alt="The CacheCue popover in light mode: advice on compacting, the 5-hour and 7-day limits, and the current session's cache countdown, hit rates, cost, context size and its choice for when the cache goes cold">
+  <img src="docs/screenshots/popover-en-light.png" width="300" alt="The CacheCue popover in light mode: advice on compacting; the current session with its context bar ending at auto-compact, a cache countdown ring, a drawing of where the last turn's tokens and cost went, hit rates, cost and its choice for when the cache goes cold; saved compactions; the 5-hour and 7-day limits; other sessions; the week">
   <img src="docs/screenshots/popover-en-dark.png" width="300" alt="The same popover in dark mode">
 </p>
 

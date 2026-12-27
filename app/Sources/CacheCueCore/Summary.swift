@@ -10,12 +10,19 @@ public enum Format {
     public static func tokens(_ count: Double) -> String {
         if count >= 1_000_000 { return String(format: "%.1fM", count / 1_000_000) }
         if count >= 1_000 { return String(format: "%.1fk", count / 1_000) }
-        return String(Int(count.rounded()))
+        return String(whole(count.rounded()))
+    }
+
+    /// A number as a whole one, whatever a file said: nought for what is not a number, and the
+    /// nearest end for one out of range, where `Int(_:)` would stop the program.
+    public static func whole(_ value: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        return Int(min(max(value, -1e15), 1e15))
     }
 
     /// `4d2h`, `4h36m`, `38m`.
     public static func reset(_ interval: TimeInterval) -> String {
-        let seconds = max(0, Int(interval))
+        let seconds = max(0, whole(interval))
         let days = seconds / 86400
         let hours = seconds % 86400 / 3600
         let minutes = seconds % 3600 / 60
@@ -26,12 +33,12 @@ public enum Format {
 
     /// `47:36`.
     public static func countdown(_ interval: TimeInterval) -> String {
-        let seconds = max(0, Int(interval))
+        let seconds = max(0, whole(interval))
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
 
     public static func filledCells(_ percent: Double) -> Int {
-        let filled = min(barCells, max(0, Int((percent * Double(barCells) / 100).rounded())))
+        let filled = min(barCells, max(0, whole((percent * Double(barCells) / 100).rounded())))
         return percent > 0 && filled == 0 ? 1 : filled
     }
 
@@ -69,6 +76,8 @@ public struct LimitView: Equatable {
     public var evenMark: Double? = nil
     /// Where the present rate of use leads.
     public var pace: Pace? = nil
+    /// Epoch seconds when a session on this Mac received the reading; nil when none can say.
+    public var readAt: Double? = nil
 }
 
 /// Where a session's prompt cache stands.
@@ -139,6 +148,8 @@ public struct SessionView: Equatable {
     public var source: String
     public var turnHit: Int?
     public var avgHit: Int?
+    /// The last turn's tokens by what each was billed as; nil when the writer gave none.
+    public var turnTokens: Snapshot.Cache.Turn? = nil
     public var cache: CacheState
     public var contextTokens: Double
     public var contextWindow: Double
@@ -184,9 +195,20 @@ public struct SessionView: Equatable {
     public var warmFailed: SessionState.WarmFailure? = nil
     /// Claude Code compacts this terminal session itself once it sits idle, at this size and above.
     public var idleCompactMin: Double? = nil
+    /// The plugin left a note for this session, and the version it says it is (0.8.0 and later).
+    public var hasNote = false
+    public var pluginVersion: String? = nil
+    /// Subagents started in the session's current or last turn, as its plugin counts them.
+    public var agentsThisTurn: Int? = nil
+    /// How long a request the app left for this session has gone unanswered.
+    public var unansweredFor: TimeInterval? = nil
+    /// How long ago the plugin last said it was looking for requests; nil from a plugin that does not say.
+    public var quietFor: TimeInterval? = nil
     /// The share of the 5-hour limit a turn of this session has been taking lately, in
     /// percent; nil with too few turns to go by.
     public var turnShare: Double? = nil
+    /// About how many more turns fit before automatic compaction starts; nil when that cannot be told.
+    public var turnsToCompact: Int? = nil
 
     public var cacheLevel: Level { cache.level(lifetime: lifetime) }
     public var cacheFraction: Double { cache.remainingFraction(of: lifetime) }
@@ -201,6 +223,24 @@ public struct SessionView: Equatable {
         ColdCost(
             tokens: recacheTokens ?? contextTokens, isEstimate: recacheTokens == nil, modelID: modelID,
             lifetime: lifetime)
+    }
+
+    /// Where the session stands in a list ordered by who wants attention first.
+    var attentionRank: Int {
+        if isWaiting { return 0 }
+        if advice.kind == .beforeExpiry { return 1 }
+        switch cache {
+        case .active: return 2
+        case .expires, .unknown: return 3
+        case .expired: return 4
+        }
+    }
+
+    /// The plugin in this session is older than the one this app carries: `bundled` is the app's.
+    public func needsPluginReload(bundled: String?) -> Bool {
+        guard hasNote, let bundled, let carried = AppVersion(bundled) else { return false }
+        guard let pluginVersion, let own = AppVersion(pluginVersion) else { return true }
+        return own < carried
     }
 
     /// Beside the name: the folder when the session has its own name, then the model (with
@@ -226,7 +266,7 @@ public struct TitlePart: Equatable {
 public struct Summary: Equatable {
     /// A session silent for longer than this is not listed.
     public static let sessionWindow: TimeInterval = 24 * 3600
-    public static let maxOthers = 5
+    public static let maxOthers = 8
     /// A session that said a turn was running and then went silent this long has died.
     public static let activeGrace: TimeInterval = 6 * 3600
 
@@ -258,7 +298,7 @@ public struct Summary: Equatable {
     /// plugin's notes on what each session is doing.
     public init(
         snapshots: [Snapshot], now: Date, pinned: String? = nil, states: [String: SessionState] = [:],
-        followsUrgent: Bool = false
+        followsUrgent: Bool = false, pending: [String: Double] = [:]
     ) {
         let at = now.timeIntervalSince1970
         let newestFirst = snapshots.sorted { $0.updatedAt > $1.updatedAt }
@@ -274,10 +314,11 @@ public struct Summary: Equatable {
                 return (found, snapshot.limitsAt ?? 0)
             }
             // `max` keeps the first of equals, and the readings are newest session first.
-            guard let freshest = readings.max(by: { $0.at < $1.at })?.limit else { return nil }
+            guard let newest = readings.max(by: { $0.at < $1.at }) else { return nil }
+            let freshest = newest.limit
             return LimitView(
                 label: label,
-                percent: Int(freshest.used.rounded()),
+                percent: Format.whole(freshest.used.rounded()),
                 used: freshest.used,
                 bar: Format.bar(freshest.used),
                 reset: freshest.resetsAt.map { Format.reset($0 - at) },
@@ -285,7 +326,8 @@ public struct Summary: Equatable {
                 level: Format.level(freshest.used, warn: 70, crit: 90),
                 resetsAt: freshest.resetsAt,
                 usedUSD: freshest.usedUSD,
-                limitUSD: freshest.limitUSD)
+                limitUSD: freshest.limitUSD,
+                readAt: newest.at > 0 ? newest.at : nil)
         }
         fiveHour = limit("five_hour", label: "5h")
         sevenDay = limit("seven_day", label: "7d")
@@ -297,7 +339,7 @@ public struct Summary: Equatable {
 
         let live = newestFirst
             .filter { at - $0.updatedAt <= Summary.sessionWindow }
-            .map { Summary.view(of: $0, at: at, state: states[$0.sessionID]) }
+            .map { Summary.view(of: $0, at: at, state: states[$0.sessionID], askedAt: pending[$0.sessionID]) }
         var rest = live
         if let pinned, let index = live.firstIndex(where: { $0.id == pinned }) {
             current = rest.remove(at: index)
@@ -309,6 +351,10 @@ public struct Summary: Equatable {
         } else if !rest.isEmpty {
             current = rest.removeFirst()
         }
+        // The rest in the order they want attention: waiting on the person, about to go cold,
+        // at work, sitting warm, and last those already cold. Within each, the latest first.
+        rest = rest.enumerated().sorted { ($0.element.attentionRank, $0.offset) < ($1.element.attentionRank, $1.offset) }
+            .map(\.element)
         others = Array(rest.prefix(Summary.maxOthers))
         unlisted = Array(rest.dropFirst(Summary.maxOthers))
         isSubscription = snapshots.contains { $0.limits["five_hour"] != nil || $0.limits["seven_day"] != nil }
@@ -322,16 +368,15 @@ public struct Summary: Equatable {
             .max { sessions[$0].coldCost.tokens < sessions[$1].coldCost.tokens }
     }
 
-    static func view(of snapshot: Snapshot, at: TimeInterval, state: SessionState? = nil) -> SessionView {
+    static func view(
+        of snapshot: Snapshot, at: TimeInterval, state: SessionState? = nil, askedAt: Double? = nil
+    ) -> SessionView {
         // The plugin's note counts while something in the session still moves.
         let lastSign = max(snapshot.updatedAt, state?.at ?? 0)
         let isNoted = state != nil && at - lastSign <= runningGrace
         let lifetime = snapshot.cache.ttl ?? CacheState.lifetime
         // A read that kept the cache warm starts its lifetime over; the status line is not told of it.
-        var expiresAt = snapshot.cache.expiresAt
-        if let warm = state?.warm, warm.at + lifetime > (expiresAt ?? 0) {
-            expiresAt = warm.at + lifetime
-        }
+        let expiresAt = snapshot.expiry(with: state)
         let cache: CacheState
         if snapshot.cache.active, at - snapshot.updatedAt <= activeGrace {
             cache = .active
@@ -350,6 +395,7 @@ public struct Summary: Equatable {
             source: snapshot.source,
             turnHit: snapshot.cache.turnHit,
             avgHit: snapshot.cache.avgHit,
+            turnTokens: snapshot.cache.turn,
             cache: cache,
             contextTokens: snapshot.context.tokens,
             contextWindow: snapshot.context.window,
@@ -380,11 +426,19 @@ public struct Summary: Equatable {
             acceptsInstructions: state?.accepts?.contains(SessionRequest.instructions) ?? false,
             lastWarm: state?.warm,
             warmFailed: state?.warmFailed,
-            idleCompactMin: state?.idleCompact?.minTokens)
+            idleCompactMin: state?.idleCompact?.minTokens,
+            hasNote: state != nil,
+            pluginVersion: state?.plugin,
+            agentsThisTurn: state?.agents,
+            unansweredFor: askedAt.map { at - $0 },
+            quietFor: state?.seen.map { at - $0 })
     }
 
     /// Some session is waiting on the person.
     public var isAnyWaiting: Bool { every.contains(where: \.isWaiting) }
+
+    /// How many sessions are waiting on the person.
+    public var waitingCount: Int { every.filter(\.isWaiting).count }
 
     /// The menu bar's own text: `5h 20%  7d 3%  ◷47:36`.
     public var title: [TitlePart] {
@@ -431,7 +485,7 @@ public struct Summary: Equatable {
             : [limitRow(fiveHour, title: strings.fiveHourTitle), limitRow(sevenDay, title: strings.sevenDayTitle), nil]
         if let current {
             var contextRow = "\(strings.context)  \(Format.tokens(current.contextTokens)) / \(Format.tokens(current.contextWindow))"
-            if let percent = current.contextPercent { contextRow += " (\(Int(percent.rounded()))%)" }
+            if let percent = current.contextPercent { contextRow += " (\(Format.whole(percent.rounded()))%)" }
             let advice = current.advice
             let label = isPinned ? strings.pinned : isUrgent ? strings.mostUrgent : strings.currentSession
             rows += ["\(strings.adviceTitle): \(advice.headline(strings))", advice.detail(strings)]

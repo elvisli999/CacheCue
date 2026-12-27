@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0
+
+- **Save conversations before compaction.** One switch in Settings, off until you turn it on. Before any compaction (your `/compact`, Claude Code's automatic one, the summary it prepares while idle, or one CacheCue runs) the full conversation is written to `~/Library/Application Support/CacheCue/archive/` on your Mac: a readable Markdown copy with the files changed, files read and commands run listed first, and a line-per-message copy for scripts. One line after the summary tells Claude where to look when a detail is missing. No skill or hook to set up.
+- **Local, and yours to manage.** Nothing saved is sent anywhere, and the app never opens the files. API keys and tokens are masked before writing (a switch turns that off). Nothing is deleted for you: Settings shows the count and the size, with Show in Finder and Move to Trash by age. Copies older than a week are compressed.
+- **How close auto-compact is.** A session's card says about how many turns are left before Claude Code compacts on its own, from what the last turns added to the context, and the cache notification (if on) tells you once at three.
+- **What the privacy promise now says.** "No transcripts" becomes "No transcripts, unless you ask it to keep them", and the places the app and plugin write to go from four to five. With the switch off, nothing about how CacheCue handles your conversations has changed.
+- **Which project used the limit.** The weekly ledger splits the 5-hour usage of this Mac's sessions by project (an estimate, shared by what each session spent).
+- **The weekly limit going fast, and turns that fan out.** With the limit notification on: told once when the weekly limit rises five points within an hour, with the project behind most of it, and once when a turn starts ten or more subagents. A card says so from five. Nothing is stopped for you.
+- **Cache breaks nothing explains.** Misses inside the cache's lifetime that Claude Code gives no cause for are listed in the weekly ledger, with a button that copies them as a plain-text report.
+- **A version that makes turns heavier.** Said in the ledger when the newest Claude Code version adds at least half again as much context per turn as the one before.
+- **A first page you can read at a glance.** The context bar now ends where Claude Code compacts on its own (the figure it reports for the session), not at the full window, with a dot for where you are and a mark for each turn left. Saved conversations get their own card: how many, how much, and a dot for each of the latest. The cache countdown is a ring, the two limits share one card, and the advice card appears only when there is something to do. The drawings move while a turn runs and stand still under Reduce Motion.
+- **Where a turn's tokens went.** Under the cache ring, the last turn's tokens on one bar and what they cost on another, joined kind by kind: read from the cache, sent new, and output. Cache reads are most of the tokens and a small part of the cost, and now you can see it. Shares of cost use Anthropic's list multipliers; no dollar figure is implied.
+- **Saved conversations, hardened.** A conversation too large for one file is kept as parts instead of not at all. More shapes of secret are masked: `.env` assignments, passwords in URLs, cut-off private keys, and more vendors' tokens. Projects with non-Latin names get their own folder. With saving off, a compaction CacheCue runs for you no longer reads the conversation at all.
+- **Fixes.** A session set to compact before its cache goes cold is no longer compacted again every hour while nobody uses it. The status line command no longer stops on absurd numbers. A session kept warm is no longer counted as a cold start in the week's ledger. "Move to Trash" works off the main thread and never takes a copy made minutes ago for an old one; what was saved stays reachable in Settings after saving is turned off.
+- **Who wants you first.** The header counts the sessions waiting for your reply, and the list of other sessions is ordered by attention: waiting on you, about to go cold, at work, warm, then cold. It holds eight.
+- **How old a limit reading is.** The limits are read only when a session on this Mac gets a response, while Claude Duet, the web and other devices draw on the same limits. A reading older than ten minutes says its age, and one older than thirty gives no pace.
+- **Usage from elsewhere.** The weekly ledger estimates what share of the 5-hour usage came from outside the sessions on this Mac.
+- **A session on an older plugin** says so on its card, with what to do about it.
+- **A request nobody answered.** If a session does not pick up a keep-warm or compact request within a minute, its card says it may be asleep.
+- **Your week as a picture.** The weekly ledger has a **Copy as image** button: hit rate, the week's value at API prices, what going cold rewrote and what compacting took off, on one card to post. No project names are on it.
+- **Keep large sessions warm by default.** A switch in Settings, off until you turn it on: sessions over 100k, 200k or 400k tokens are kept warm unless you chose otherwise on their card. The usual limits apply: one-hour caches only, three times in a row at most.
+- **A session whose plugin has gone quiet** is told before it matters. The plugin says every five minutes that it is still looking for requests; when that stops, a session you asked to keep warm or compact says it may be asleep, without waiting for a request to go unanswered.
+- Plugin 0.12.2.
+
 ## 1.2.1
 
 Catches up with Claude Code 2.1.304 to 2.1.358.

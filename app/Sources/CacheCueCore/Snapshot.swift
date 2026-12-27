@@ -4,6 +4,32 @@ import Foundation
 /// (desktop) last wrote them to `~/Library/Caches/CacheCue/<session_id>.json`.
 public struct Snapshot: Codable, Equatable {
     public struct Cache: Codable, Equatable {
+        /// The tokens of the last turn (desktop) or the last request (terminal), by what each
+        /// was billed as. Nil from a writer older than 1.4.0 / plugin 0.12.0.
+        public struct Turn: Codable, Equatable {
+            /// Read from the cache.
+            public var read: Double
+            /// Written to the cache.
+            public var write: Double
+            /// Input that was neither read from the cache nor written to it.
+            public var input: Double
+            public var output: Double
+
+            public init(read: Double, write: Double, input: Double, output: Double) {
+                self.read = read
+                self.write = write
+                self.input = input
+                self.output = output
+            }
+
+            /// A count a writer left out is nought: one missing figure must not lose the session.
+            public init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                func count(_ key: CodingKeys) -> Double { (try? values.decodeIfPresent(Double.self, forKey: key)) ?? 0 }
+                self.init(read: count(.read), write: count(.write), input: count(.input), output: count(.output))
+            }
+        }
+
         public var turnHit: Int?
         public var avgHit: Int?
         /// Epoch seconds.
@@ -20,12 +46,13 @@ public struct Snapshot: Codable, Equatable {
         public var missRecacheTokens: Double? = nil
         /// Claude Code's names for what likely caused the last of them, such as `tools_changed`.
         public var lastMissCauses: [String]? = nil
+        public var turn: Turn? = nil
 
         enum CodingKeys: String, CodingKey {
             case turnHit = "turn_hit"
             case avgHit = "avg_hit"
             case expiresAt = "expires_at"
-            case active, ttl, misses
+            case active, ttl, misses, turn
             case recacheTokens = "recache_tokens"
             case missRecacheTokens = "miss_recache_tokens"
             case lastMissCauses = "last_miss_causes"
@@ -93,9 +120,12 @@ public struct Snapshot: Codable, Equatable {
     public var effort: String? = nil
     public var fast: Bool? = nil
     public var worktree: String? = nil
+    /// The Claude Code version the session runs on; nil from a writer older than 1.6.0 / plugin 0.11.0.
+    public var claudeCode: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case v, source, cwd, cache, limits, context, name, model, effort, fast, worktree
+        case claudeCode = "claude_code"
         case sessionID = "session_id"
         case limitsAt = "limits_at"
         case costUSD = "cost_usd"
@@ -106,6 +136,16 @@ public struct Snapshot: Codable, Equatable {
 
 /// What a session is doing, as the plugin last said beside the snapshot
 /// (`<session_id>.state.json`): the status line command is never told.
+extension Snapshot {
+    /// When the cache runs out, in epoch seconds, counting a read that kept it warm: that
+    /// starts its lifetime over, and only the plugin's note tells of it.
+    public func expiry(with state: SessionState?) -> Double? {
+        let lifetime = cache.ttl ?? CacheState.lifetime
+        guard let warm = state?.warm, warm.at + lifetime > (cache.expiresAt ?? 0) else { return cache.expiresAt }
+        return warm.at + lifetime
+    }
+}
+
 public struct SessionState: Codable, Equatable {
     public static let running = "running"
     public static let waiting = "waiting"
@@ -199,12 +239,20 @@ public struct SessionState: Codable, Equatable {
     public var warm: Warm? = nil
     public var warmFailed: WarmFailure? = nil
     public var idleCompact: IdleCompact? = nil
+    /// The version of the plugin that wrote the note; nil from one older than 0.8.0.
+    public var plugin: String? = nil
+    /// Epoch seconds when the plugin last wrote or repeated the note: a quiet session repeats it
+    /// every five minutes from 0.9.0 on. Nil from an older plugin.
+    public var seen: Double? = nil
+    /// Subagents started in the turn now running, or the last one; nil from a plugin older than 0.11.0.
+    public var agents: Int? = nil
 
     public init(
         sessionID: String, state: String, at: Double, turns: Int? = nil, accepts: [String]? = nil,
         compact: Compaction? = nil, compactFailed: Failure? = nil, warm: Warm? = nil, warmFailed: WarmFailure? = nil,
-        idleCompact: IdleCompact? = nil
+        idleCompact: IdleCompact? = nil, plugin: String? = nil, seen: Double? = nil
     ) {
+        self.seen = seen
         self.sessionID = sessionID
         self.state = state
         self.at = at
@@ -215,10 +263,11 @@ public struct SessionState: Codable, Equatable {
         self.warm = warm
         self.warmFailed = warmFailed
         self.idleCompact = idleCompact
+        self.plugin = plugin
     }
 
     enum CodingKeys: String, CodingKey {
-        case state, at, turns, accepts, compact, warm
+        case state, at, turns, accepts, compact, warm, plugin, agents, seen
         case sessionID = "session_id"
         case compactFailed = "compact_failed"
         case warmFailed = "warm_failed"
@@ -308,6 +357,18 @@ public enum SnapshotStore {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(request)
             .write(to: directory.appendingPathComponent(request.sessionID + requestSuffix), options: .atomic)
+    }
+
+    /// When each session's waiting request was made, by session id.
+    public static func pendingRequests(in directory: URL) -> [String: Double] {
+        let decoder = JSONDecoder()
+        var pending: [String: Double] = [:]
+        for url in files(in: directory) where url.lastPathComponent.hasSuffix(requestSuffix) {
+            guard let data = try? Data(contentsOf: url), let request = try? decoder.decode(SessionRequest.self, from: data)
+            else { continue }
+            pending[request.sessionID] = request.at
+        }
+        return pending
     }
 
     /// Removes requests the plugin has answered (`answered` holds their ids) and those left

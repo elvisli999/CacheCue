@@ -99,11 +99,31 @@ final class StatusLineTests: XCTestCase {
         XCTAssertNil(compacted.name)
     }
 
+    func testNumbersOutOfAllRangeDoNotStopTheCommand() throws {
+        let made = try XCTUnwrap(snapshot(input {
+            $0["prompt_cache"] = ["ttl": "1h", "misses": 1e30, "hit_ratio": 1e30, "expires_at": 1e30] as [String: Any]
+        }))
+        XCTAssertEqual(made.cache.misses, Format.whole(1e30))
+        // And the app draws such a session without stopping.
+        let view = Summary.view(of: made, at: 1_791_750_000, state: nil)
+        if case .expires(let left) = view.cache { XCTAssertFalse(Format.countdown(left).isEmpty) }
+        XCTAssertEqual(Format.whole(.nan), 0)
+        XCTAssertEqual(Format.reset(.infinity), "0m")
+    }
+
+    func testATurnWithAFigureLeftOutStillReads() throws {
+        let text = #"{"turn_hit":90,"avg_hit":90,"expires_at":null,"active":false,"turn":{"read":100,"output":5}}"#
+        let cache = try JSONDecoder().decode(Snapshot.Cache.self, from: Data(text.utf8))
+        XCTAssertEqual(cache.turn, .init(read: 100, write: 0, input: 0, output: 5))
+    }
+
     func testSnapshot() throws {
         let snapshot = try XCTUnwrap(snapshot(input()))
         XCTAssertEqual(snapshot, Snapshot(
             v: 1, source: "terminal", sessionID: "s1", cwd: "/Users/t/Code/my-app",
-            cache: .init(turnHit: 94, avgHit: 96, expiresAt: at + 2_856, active: false, ttl: 3600),
+            cache: .init(
+                turnHit: 94, avgHit: 96, expiresAt: at + 2_856, active: false, ttl: 3600,
+                turn: .init(read: 64_498, write: 4_100, input: 2, output: 773)),
             limits: [
                 "five_hour": .init(used: 2.3, resetsAt: at + 16_560),
                 "seven_day": .init(used: 76.4, resetsAt: at + 50_160),

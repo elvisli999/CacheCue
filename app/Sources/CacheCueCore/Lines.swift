@@ -45,6 +45,43 @@ extension SessionView {
         return String(format: strings.turnShare, figure)
     }
 
+    /// Automatic compaction said only when it is this close, and marked from this close.
+    public static let forecastShown = 15
+    public static let forecastNear = 3
+
+    /// How many turns away automatic compaction is, once it is near enough to plan around.
+    public func turnsToCompactLine(_ strings: Strings) -> String? {
+        guard let turnsToCompact, turnsToCompact <= SessionView.forecastShown else { return nil }
+        return String(format: strings.turnsToCompact, turnsToCompact)
+    }
+
+    /// The context drawn as a way to go: how far along, to where, and a mark per turn left.
+    public struct Runway: Equatable {
+        /// 0 to 1 of the way to `end`.
+        public var fraction: Double
+        /// Tokens at the end: where automatic compaction happens, or the window where that is not told.
+        public var end: Double
+        public var endsAtCompaction: Bool
+        /// Where each turn still expected would land, 0 to 1; the last one is the end itself and is left out.
+        public var ticks: [Double]
+    }
+
+    public var runway: Runway {
+        let endsAtCompaction = (compactAt ?? 0) > 0
+        let end = endsAtCompaction ? compactAt ?? 0 : contextWindow
+        let fraction = end > 0 ? min(max(contextTokens / end, 0), 1) : 0
+        var ticks: [Double] = []
+        // E.g. 34% of the way with 6 turns left: 5 marks, spread evenly from 34% to the end.
+        if endsAtCompaction, let turns = turnsToCompact, turns > 1, turns <= SessionView.forecastShown {
+            ticks = (1..<turns).map { fraction + (1 - fraction) * Double($0) / Double(turns) }
+        }
+        return Runway(fraction: fraction, end: end, endsAtCompaction: endsAtCompaction, ticks: ticks)
+    }
+
+    public var isCompactionNear: Bool {
+        turnsToCompact.map { $0 <= SessionView.forecastNear } ?? false
+    }
+
     /// The same in dollars, for an account the dollars are a bill for.
     public func coldPriceLine(_ strings: Strings, isSubscription: Bool) -> String? {
         guard !isSubscription, coldLine(strings) != nil, let cold = coldCost.coldUSD, let warm = coldCost.warmUSD
@@ -75,6 +112,16 @@ extension LimitView {
         case .lasts: return strings.paceLasts
         case nil: return nil
         }
+    }
+
+    /// Past this the reading's age is said: the limits are also used where this app cannot see.
+    public static let staleAfter: TimeInterval = 600
+
+    /// `Reading from 25m ago`, for a reading that no session here has refreshed lately.
+    public func readAgoLine(_ strings: Strings, now: Date) -> String? {
+        guard let readAt else { return nil }
+        let age = now.timeIntervalSince1970 - readAt
+        return age > LimitView.staleAfter ? String(format: strings.limitReadAgo, Format.reset(age)) : nil
     }
 
     /// `$314 / $500`, where a gateway's spend limit says both.
@@ -111,10 +158,31 @@ extension Summary {
         }
     }
 
+    /// How many turns each session has before automatic compaction, from how it has been growing.
+    public mutating func setForecast(from history: History) {
+        func turns(_ session: SessionView) -> Int? {
+            history.turnsUntilCompaction(of: session.id, tokens: session.contextTokens, compactAt: session.compactAt)
+        }
+        if let session = current { current?.turnsToCompact = turns(session) }
+        for index in others.indices {
+            others[index].turnsToCompact = turns(others[index])
+        }
+        // Not drawn, but a notification about one of these goes by the same figure.
+        for index in unlisted.indices {
+            unlisted[index].turnsToCompact = turns(unlisted[index])
+        }
+    }
+
     /// Works out where each window's rate of use leads, from the readings kept so far.
+    /// A reading older than this says too little about now to project a pace from.
+    public static let paceFreshness: TimeInterval = 1800
+
     public mutating func setPace(from history: History, now: Date) {
-        if let limit = fiveHour { fiveHour?.pace = history.pace("five_hour", limit: limit, now: now) }
-        if let limit = sevenDay { sevenDay?.pace = history.pace("seven_day", limit: limit, now: now) }
+        func isFresh(_ limit: LimitView) -> Bool {
+            limit.readAt.map { now.timeIntervalSince1970 - $0 <= Summary.paceFreshness } ?? true
+        }
+        if let limit = fiveHour, isFresh(limit) { fiveHour?.pace = history.pace("five_hour", limit: limit, now: now) }
+        if let limit = sevenDay, isFresh(limit) { sevenDay?.pace = history.pace("seven_day", limit: limit, now: now) }
     }
 }
 
@@ -123,8 +191,12 @@ extension Alert {
         switch self {
         case .cacheExpiring(_, let name, let left, _):
             return String(format: strings.notifyCacheTitle, name, Format.left(left))
+        case .compactionNear(_, let name, _):
+            return "\(name): \(strings.adviceNearFull)"
         case .quota(let kind, let percent, _):
             return String(format: strings.notifyQuotaTitle, strings.limitTitle(kind), percent)
+        case .burning(let percent, _): return String(format: strings.notifyBurnTitle, percent)
+        case .manyAgents(_, let name, _): return name
         case .windowReset(let kind):
             return String(format: strings.notifyResetTitle, strings.limitTitle(kind))
         }
@@ -133,15 +205,21 @@ extension Alert {
     public func body(_ strings: Strings) -> String {
         switch self {
         case .cacheExpiring(_, _, _, let cold): return String(format: strings.notifyCacheBody, cold.tokensText)
+        case .compactionNear(_, _, let turns): return String(format: strings.turnsToCompact, turns)
         case .quota(_, _, let resetsIn): return resetsIn.map { strings.reset(in: $0) } ?? ""
         case .windowReset: return ""
+        case .burning(_, let project): return project.map { String(format: strings.notifyBurnBody, $0) } ?? ""
+        case .manyAgents(_, _, let count): return String(format: strings.agentsThisTurn, count)
         }
     }
 
     /// The session a press on the notification should bring into view.
     public var sessionID: String? {
-        if case .cacheExpiring(let id, _, _, _) = self { return id }
-        return nil
+        switch self {
+        case .cacheExpiring(let id, _, _, _), .compactionNear(let id, _, _): return id
+        case .manyAgents(let id, _, _): return id
+        case .quota, .windowReset, .burning: return nil
+        }
     }
 }
 
@@ -161,6 +239,14 @@ extension Week {
             : nil
     }
 
+    /// What share of the week's 5-hour usage came from outside the sessions on this Mac; nil
+    /// when it is too little to be worth a line. An estimate.
+    public func elsewhereLine(_ strings: Strings) -> String? {
+        let total = limitHere + limitElsewhere
+        guard total >= 5, limitElsewhere / total >= 0.05 else { return nil }
+        return String(format: strings.ledgerElsewhere, Int((limitElsewhere * 100 / total).rounded()))
+    }
+
     public var projectsLine: String {
         projects.map { "\($0.name) \(ColdCost.dollars($0.usd))" }.joined(separator: " · ")
     }
@@ -172,10 +258,10 @@ extension Summary {
     public func json(now: Date) -> Data {
         func limit(_ limit: LimitView) -> [String: Any] {
             var object: [String: Any] = ["used_percent": limit.used]
-            object["resets_in"] = limit.resetsIn.map { Int($0) }
+            object["resets_in"] = limit.resetsIn.map(Format.whole)
             object["used_usd"] = limit.usedUSD
             object["limit_usd"] = limit.limitUSD
-            if case .hits(let at) = limit.pace { object["runs_out_in"] = Int(at.timeIntervalSince(now)) }
+            if case .hits(let at) = limit.pace { object["runs_out_in"] = Format.whole(at.timeIntervalSince(now)) }
             if limit.pace == .lasts { object["lasts_until_reset"] = true }
             return object
         }
@@ -183,7 +269,7 @@ extension Summary {
             let advice = session.advice
             var object: [String: Any] = [
                 "id": session.id, "name": session.name, "source": session.source,
-                "context_tokens": session.contextTokens, "cache_lifetime": Int(session.lifetime),
+                "context_tokens": session.contextTokens, "cache_lifetime": Format.whole(session.lifetime),
                 "cold_tokens": session.coldCost.tokens, "cold_ratio": session.coldCost.ratio,
                 "advice": String(describing: advice.kind), "actionable": advice.isActionable,
                 "waiting": session.isWaiting,
@@ -194,7 +280,7 @@ extension Summary {
             case .expired: object["cache"] = "expired"
             case .expires(let left):
                 object["cache"] = "warm"
-                object["expires_in"] = Int(left)
+                object["expires_in"] = Format.whole(left)
             }
             object["context_percent"] = session.contextPercent
             object["cost_usd"] = session.costUSD

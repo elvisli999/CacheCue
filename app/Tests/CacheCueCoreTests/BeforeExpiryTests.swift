@@ -197,4 +197,105 @@ final class BeforeExpiryTests: XCTestCase {
             XCTAssertEqual(strings.expiryCosts.components(separatedBy: "%@").count, 4, language.rawValue)
         }
     }
+
+    // MARK: 1.3: what the sessions and the limits are doing
+
+    func testARequestNobodyAnsweredSaysTheSessionMayBeAsleep() {
+        let asked = Summary.view(of: snapshot(), at: at, state: note(), askedAt: at - 90)
+        XCTAssertEqual(AutoCompact.status(of: asked, choice: .warm), .noAnswer)
+        XCTAssertEqual(asked.beforeExpiryLine(.of(.en), choice: .warm, now: now, calendar: calendar), Strings.of(.en).noAnswer)
+        // Twenty seconds is the plugin's own pace: no cause for alarm yet.
+        let fresh = Summary.view(of: snapshot(), at: at, state: note(), askedAt: at - 20)
+        XCTAssertEqual(AutoCompact.status(of: fresh, choice: .warm), .armed)
+    }
+
+    func testASessionOnAnOlderPluginIsToldToReopen() {
+        var state = note()
+        XCTAssertTrue(Summary.view(of: snapshot(), at: at, state: state).needsPluginReload(bundled: "0.8.0"))
+        state.plugin = "0.8.0"
+        XCTAssertFalse(Summary.view(of: snapshot(), at: at, state: state).needsPluginReload(bundled: "0.8.0"))
+        state.plugin = "0.7.9"
+        XCTAssertTrue(Summary.view(of: snapshot(), at: at, state: state).needsPluginReload(bundled: "0.8.0"))
+        // A session with no plugin at all, or an app that carries none, has nothing to compare.
+        XCTAssertFalse(Summary.view(of: snapshot(), at: at, state: nil).needsPluginReload(bundled: "0.8.0"))
+        XCTAssertFalse(Summary.view(of: snapshot(), at: at, state: state).needsPluginReload(bundled: nil))
+    }
+
+    func testAnOldReadingSaysItsAgeAndGivesNoPace() {
+        var old = snapshot()
+        old.limits = ["five_hour": .init(used: 40, resetsAt: at + 7200)]
+        old.limitsAt = at - 2400
+        var summary = Summary(snapshots: [old], now: now)
+        XCTAssertEqual(summary.fiveHour?.readAgoLine(.of(.en), now: now), "Reading from 40m ago")
+        var history = History()
+        history.samples = ["five_hour": [.init(at: at - 3000, used: 10, resetsAt: at + 7200), .init(at: at - 2400, used: 40, resetsAt: at + 7200)]]
+        summary.setPace(from: history, now: now)
+        XCTAssertNil(summary.fiveHour?.pace)
+        // A reading a few minutes old is just the reading.
+        old.limitsAt = at - 120
+        XCTAssertNil(Summary(snapshots: [old], now: now).fiveHour?.readAgoLine(.of(.en), now: now))
+    }
+
+    func testWhatTheLimitGrewByAfterAQuietSpellBeyondTheSessionsUsualTurnIsFromElsewhere() {
+        var history = History()
+        var moment = now
+        func look(_ used: Double, turns: Int, cost: Double, after seconds: TimeInterval = 2) {
+            moment = moment.addingTimeInterval(seconds)
+            let limit = LimitView(label: "5h", percent: Int(used), used: used, bar: "", reset: nil, resetsIn: 9000, level: .ok, resetsAt: at + 9000)
+            var one = snapshot()
+            one.costUSD = cost
+            var state = note()
+            state.turns = turns
+            history.record(snapshots: [one], states: ["a": state], fiveHour: limit, now: moment, calendar: calendar)
+        }
+        look(10, turns: 0, cost: 1)
+        // Four turns back to back, one point each: all this Mac's.
+        for turn in 1...4 { look(10 + Double(turn), turns: turn, cost: 1 + Double(turn)) }
+        XCTAssertEqual(history.week(now: moment, calendar: calendar).limitHere, 4, accuracy: 0.001)
+        XCTAssertEqual(history.week(now: moment, calendar: calendar).limitElsewhere, 0, accuracy: 0.001)
+        // Twenty quiet minutes (the app looks every two seconds; the first and last look stand
+        // for them), then one more turn arrives with the limit nine points up.
+        look(14, turns: 4, cost: 5)
+        look(14, turns: 4, cost: 5, after: 1200)
+        look(23, turns: 5, cost: 6)
+        let week = history.week(now: moment, calendar: calendar)
+        XCTAssertEqual(week.limitHere, 5, accuracy: 0.001)
+        XCTAssertEqual(week.limitElsewhere, 8, accuracy: 0.001)
+        XCTAssertEqual(week.elsewhereLine(.of(.en)), "About 62% of this week's 5-hour usage was outside these sessions (Duet, the web, other devices)")
+        XCTAssertNil(Week().elsewhereLine(.of(.en)))
+    }
+
+    // MARK: - A plugin that has stopped looking, and the default for large sessions
+
+    func testASessionWhosePluginStoppedSayingItLooksIsToldAsleep() {
+        var quiet = note()
+        quiet.seen = at - 700
+        let asleep = session(state: quiet)
+        XCTAssertTrue(AutoCompact.isAsleep(asleep))
+        XCTAssertEqual(AutoCompact.status(of: asleep, choice: .warm), .noAnswer)
+        // Nothing was asked of it, so there is nothing to say.
+        XCTAssertEqual(AutoCompact.status(of: asleep, choice: .leave), .armed)
+
+        var awake = note()
+        awake.seen = at - 300
+        XCTAssertFalse(AutoCompact.isAsleep(session(state: awake)))
+        // An older plugin never says when it last looked: it cannot be told asleep.
+        XCTAssertFalse(AutoCompact.isAsleep(session(state: note())))
+    }
+
+    func testLargeSessionsAreKeptWarmByDefaultOnlyWhereThePersonChoseNothing() {
+        let large = session(tokens: 310_000, state: note())
+        var small = session(tokens: 90_000, state: note())
+        small.id = "b"
+        var left = large
+        left.id = "c"
+        let sessions = [large, small, left]
+        XCTAssertEqual(AutoCompact.choices(explicit: ["c": .leave], sessions: sessions, warmAbove: nil), ["c": .leave])
+        XCTAssertEqual(
+            AutoCompact.choices(explicit: ["c": .leave], sessions: sessions, warmAbove: 200_000),
+            ["a": .warm, "c": .leave])
+        // A session whose plugin cannot keep it warm is not promised it.
+        let old = session(tokens: 310_000, state: note(accepts: ["compact"]))
+        XCTAssertEqual(AutoCompact.choices(explicit: [:], sessions: [old], warmAbove: 200_000), [:])
+    }
 }

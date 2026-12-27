@@ -308,6 +308,52 @@ public struct Strings: Equatable {
     public var adviceNearCompactDetail: String
     /// Under the choice, for a desktop or VS Code session Claude Code summarizes itself when idle.
     public var claudeCodeSummarizes: String
+    /// Under a limit whose reading is old. `%@` is a span such as `25m`.
+    public var limitReadAgo: String
+    /// In the weekly ledger: the share of 5-hour usage that came from outside this Mac's sessions.
+    public var ledgerElsewhere: String
+    /// A request the app left for a session has had no answer.
+    public var noAnswer: String
+    /// The settings' switch that keeps every large session warm unless told otherwise. `%@` is a size such as `200k`.
+    public var keepLargeWarm: String
+    /// The weekly ledger's button that copies the week as a picture, what it says once pressed, and the picture's heading.
+    public var shareWeek: String
+    public var shareCopied: String
+    public var shareTitle: String
+    /// On a session's card once automatic compaction is near. `%d` is a number of turns.
+    public var turnsToCompact: String
+    /// Under the context bar, at its end: where automatic compaction happens. `%@` is a token count such as `367k`.
+    public var autoCompactAt: String
+    /// The drawing of where a turn's tokens went: its two rows (how many tokens, what they cost) and its three kinds.
+    public var flowTokens: String
+    public var flowCost: String
+    public var flowRead: String
+    public var flowNew: String
+    public var flowOutput: String
+    /// The settings' switch that keeps each conversation on this Mac before it is compacted, and the one that masks credentials in what is kept.
+    public var archiveToggle: String
+    public var archiveRedact: String
+    /// How much has been kept: a count of compactions, then a size such as `412 MB`.
+    public var archiveUsage: String
+    public var archiveReveal: String
+    /// The menu that moves kept conversations to the Trash, and its choices. `%d` is a number of days.
+    public var archiveTrash: String
+    public var archiveOlder: String
+    public var archiveAll: String
+    /// The one-time offer to turn keeping on, and its button.
+    public var archiveAsk: String
+    public var archiveTurnOn: String
+    /// Above each project's share of the week's 5-hour usage.
+    public var ledgerLimitWent: String
+    /// The weekly limit going fast: `%d` is points in the last hour; the body names the project.
+    public var notifyBurnTitle: String
+    public var notifyBurnBody: String
+    public var agentsThisTurn: String
+    /// Cache misses nothing explains: a count, then tokens such as `412k`; and the button that copies them.
+    public var ledgerSurprises: String
+    public var copyReport: String
+    /// A Claude Code version, then how many times more each turn adds, such as `2.4`.
+    public var ledgerVersionGrowth: String
 
     public func source(_ source: String) -> String {
         switch source {
@@ -528,7 +574,33 @@ extension Strings {
         compactInstructions: "When compacting, ask the summary to keep",
         compactInstructionsNote: "Sent with the compactions CacheCue runs for you. Leave it empty for Claude Code's own summary.",
         adviceNearCompactDetail: "Auto-compact is about %@ tokens away and will pick its own moment, possibly mid-task.",
-        claudeCodeSummarizes: "Claude Code summarizes this session itself once it sits idle, and uses the summary when the cache has gone cold. To choose here instead, set \"idleCompaction\": false in Claude Code's settings.")
+        claudeCodeSummarizes: "Claude Code summarizes this session itself once it sits idle, and uses the summary when the cache has gone cold. To choose here instead, set \"idleCompaction\": false in Claude Code's settings.",
+        limitReadAgo: "Reading from %@ ago",
+        ledgerElsewhere: "About %d%% of this week's 5-hour usage was outside these sessions (Duet, the web, other devices)",
+        noAnswer: "No answer from this session: it may be asleep. Send it a message to wake it.",
+        keepLargeWarm: "Keep sessions over %@ warm",
+        shareWeek: "Copy as image",
+        shareCopied: "Copied",
+        shareTitle: "My week with Claude Code",
+        turnsToCompact: "Turns until auto-compact: about %d",
+        autoCompactAt: "Auto-compact at %@",
+        flowTokens: "Tokens", flowCost: "Cost", flowRead: "Cache read", flowNew: "New", flowOutput: "Output",
+        archiveToggle: "Save conversations before compaction",
+        archiveRedact: "Mask API keys and tokens in saved copies",
+        archiveUsage: "Compactions saved: %d · %@",
+        archiveReveal: "Show in Finder",
+        archiveTrash: "Move to Trash",
+        archiveOlder: "Older than %d days",
+        archiveAll: "Everything",
+        archiveAsk: "Before any compaction, CacheCue can save the full conversation on this Mac, so details the summary drops stay within reach. Nothing is sent anywhere.",
+        archiveTurnOn: "Turn on",
+        ledgerLimitWent: "5-hour usage by project",
+        notifyBurnTitle: "Weekly limit: %d%% used in the last hour",
+        notifyBurnBody: "Mostly %@.",
+        agentsThisTurn: "Subagents started this turn: %d",
+        ledgerSurprises: "Unexplained cache breaks: %d · %@ tokens rewritten",
+        copyReport: "Copy report",
+        ledgerVersionGrowth: "Since %@, each turn adds %@× more context")
 
     static let zhHans = Strings(
         fiveHourTitle: "5 小时额度", sevenDayTitle: "7 天额度", used: "已用", noReading: "暂无读数",
@@ -688,7 +760,33 @@ extension Strings {
         compactInstructions: "压缩时请摘要保留",
         compactInstructionsNote: "随 CacheCue 替你发起的压缩一起发送。留空则用 Claude Code 自己的摘要。",
         adviceNearCompactDetail: "离自动压缩还有约 %@ tokens。它会自己挑时机,可能正好在任务中途。",
-        claudeCodeSummarizes: "这个会话空闲后,Claude Code 会自己写好摘要,等缓存变冷就换上。想在这里选,请在 Claude Code 的设置里写 \"idleCompaction\": false。")
+        claudeCodeSummarizes: "这个会话空闲后,Claude Code 会自己写好摘要,等缓存变冷就换上。想在这里选,请在 Claude Code 的设置里写 \"idleCompaction\": false。",
+        limitReadAgo: "%@ 前的读数",
+        ledgerElsewhere: "本周 5 小时额度的用量里,约 %d%% 不在这些会话里(Duet、网页、其他设备)",
+        noAnswer: "这个会话没有应答,可能在休眠。给它发条消息即可唤醒。",
+        keepLargeWarm: "超过 %@ 的会话默认保温",
+        shareWeek: "拷贝为图片",
+        shareCopied: "已拷贝",
+        shareTitle: "我这一周的 Claude Code",
+        turnsToCompact: "距自动压缩约还有 %d 轮",
+        autoCompactAt: "自动压缩 %@",
+        flowTokens: "Token", flowCost: "花费", flowRead: "读缓存", flowNew: "新写入", flowOutput: "输出",
+        archiveToggle: "压缩前保存对话",
+        archiveRedact: "保存时给 API 密钥和令牌打码",
+        archiveUsage: "已保存的压缩:%d · %@",
+        archiveReveal: "在访达中显示",
+        archiveTrash: "移到废纸篓",
+        archiveOlder: "%d 天前的",
+        archiveAll: "全部",
+        archiveAsk: "每次压缩前,CacheCue 可以把完整对话保存在这台 Mac 上,摘要丢掉的细节随时能找回。不会发送到任何地方。",
+        archiveTurnOn: "打开",
+        ledgerLimitWent: "5 小时额度按项目",
+        notifyBurnTitle: "每周额度:最近一小时用了 %d%%",
+        notifyBurnBody: "主要是 %@。",
+        agentsThisTurn: "这一轮启动的子代理:%d",
+        ledgerSurprises: "原因不明的缓存失效 %d 次 · 重写了 %@ tokens",
+        copyReport: "拷贝报告",
+        ledgerVersionGrowth: "%@ 起每轮上下文多涨 %@ 倍")
 
     static let zhHant = Strings(
         fiveHourTitle: "5 小時額度", sevenDayTitle: "7 天額度", used: "已用", noReading: "暫無讀數",
@@ -848,7 +946,33 @@ extension Strings {
         compactInstructions: "壓縮時請摘要保留",
         compactInstructionsNote: "隨 CacheCue 替你發起的壓縮一併送出。留空則使用 Claude Code 自己的摘要。",
         adviceNearCompactDetail: "離自動壓縮還有約 %@ tokens。它會自己挑時機,可能正好在任務中途。",
-        claudeCodeSummarizes: "這個工作階段閒置後,Claude Code 會自行寫好摘要,等快取變冷就換上。想在這裡選擇,請在 Claude Code 的設定裡寫 \"idleCompaction\": false。")
+        claudeCodeSummarizes: "這個工作階段閒置後,Claude Code 會自行寫好摘要,等快取變冷就換上。想在這裡選擇,請在 Claude Code 的設定裡寫 \"idleCompaction\": false。",
+        limitReadAgo: "%@ 前的讀數",
+        ledgerElsewhere: "本週 5 小時額度的用量裡,約 %d%% 不在這些工作階段裡(Duet、網頁、其他裝置)",
+        noAnswer: "這個工作階段沒有回應,可能在休眠。傳一則訊息給它即可喚醒。",
+        keepLargeWarm: "超過 %@ 的工作階段預設保溫",
+        shareWeek: "拷貝為圖片",
+        shareCopied: "已拷貝",
+        shareTitle: "我這一週的 Claude Code",
+        turnsToCompact: "距自動壓縮約還有 %d 輪",
+        autoCompactAt: "自動壓縮 %@",
+        flowTokens: "Token", flowCost: "花費", flowRead: "讀快取", flowNew: "新寫入", flowOutput: "輸出",
+        archiveToggle: "壓縮前儲存對話",
+        archiveRedact: "儲存時遮蔽 API 金鑰與權杖",
+        archiveUsage: "已儲存的壓縮:%d · %@",
+        archiveReveal: "在 Finder 中顯示",
+        archiveTrash: "移到垃圾桶",
+        archiveOlder: "%d 天前的",
+        archiveAll: "全部",
+        archiveAsk: "每次壓縮前,CacheCue 可以把完整對話儲存在這台 Mac 上,摘要丟掉的細節隨時能找回。不會傳送到任何地方。",
+        archiveTurnOn: "開啟",
+        ledgerLimitWent: "5 小時額度按專案",
+        notifyBurnTitle: "每週額度:最近一小時用了 %d%%",
+        notifyBurnBody: "主要是 %@。",
+        agentsThisTurn: "這一輪啟動的子代理:%d",
+        ledgerSurprises: "原因不明的快取失效 %d 次 · 重寫了 %@ tokens",
+        copyReport: "拷貝報告",
+        ledgerVersionGrowth: "%@ 起每輪上下文多漲 %@ 倍")
 
     static let ja = Strings(
         fiveHourTitle: "5時間の上限", sevenDayTitle: "7日間の上限", used: "使用済み", noReading: "データなし",
@@ -1008,7 +1132,33 @@ extension Strings {
         compactInstructions: "圧縮時に要約へ残してほしいこと",
         compactInstructionsNote: "CacheCue が代わりに実行する圧縮に添えて送ります。空欄なら Claude Code 標準の要約になります。",
         adviceNearCompactDetail: "自動圧縮まであと約 %@ トークン。実行のタイミングは選べず、作業の途中になることもあります。",
-        claudeCodeSummarizes: "このセッションが待機に入ると、Claude Code が自分で要約を用意し、キャッシュが切れたときにそれへ置き換えます。ここで選ぶには、Claude Code の設定で \"idleCompaction\": false にしてください。")
+        claudeCodeSummarizes: "このセッションが待機に入ると、Claude Code が自分で要約を用意し、キャッシュが切れたときにそれへ置き換えます。ここで選ぶには、Claude Code の設定で \"idleCompaction\": false にしてください。",
+        limitReadAgo: "%@ 前の値",
+        ledgerElsewhere: "今週の 5 時間上限の使用量のうち約 %d%% は、これらのセッション以外(Duet、ウェブ、他のデバイス)によるものです",
+        noAnswer: "このセッションから応答がありません。休止中かもしれません。メッセージを送ると再開します。",
+        keepLargeWarm: "%@ を超えるセッションは保温する",
+        shareWeek: "画像としてコピー",
+        shareCopied: "コピーしました",
+        shareTitle: "今週の Claude Code",
+        turnsToCompact: "自動圧縮まであと約 %d ターン",
+        autoCompactAt: "自動圧縮 %@",
+        flowTokens: "トークン", flowCost: "コスト", flowRead: "キャッシュ読取", flowNew: "新規", flowOutput: "出力",
+        archiveToggle: "圧縮の前に会話を保存",
+        archiveRedact: "保存時に API キーやトークンを伏せる",
+        archiveUsage: "保存した圧縮: %d · %@",
+        archiveReveal: "Finder に表示",
+        archiveTrash: "ゴミ箱に入れる",
+        archiveOlder: "%d 日より前",
+        archiveAll: "すべて",
+        archiveAsk: "圧縮のたびに、その前の会話全体をこの Mac に保存できます。要約から落ちた詳細をあとで確認できます。どこにも送信しません。",
+        archiveTurnOn: "オンにする",
+        ledgerLimitWent: "プロジェクト別の 5時間枠",
+        notifyBurnTitle: "週間上限: 直近 1 時間で %d%% 使用",
+        notifyBurnBody: "主に %@。",
+        agentsThisTurn: "このターンで起動したサブエージェント: %d",
+        ledgerSurprises: "原因不明のキャッシュ無効化 %d 回 · %@ トークンを再書き込み",
+        copyReport: "レポートをコピー",
+        ledgerVersionGrowth: "%@ 以降、1 ターンあたりのコンテキスト増加が %@ 倍")
 
     static let ko = Strings(
         fiveHourTitle: "5시간 한도", sevenDayTitle: "7일 한도", used: "사용됨", noReading: "데이터 없음",
@@ -1168,7 +1318,33 @@ extension Strings {
         compactInstructions: "압축할 때 요약에 남길 내용",
         compactInstructionsNote: "CacheCue가 대신 실행하는 압축에 함께 보냅니다. 비워 두면 Claude Code 기본 요약을 씁니다.",
         adviceNearCompactDetail: "자동 압축까지 약 %@ 토큰 남았습니다. 시점은 알아서 정해지며 작업 중간일 수도 있습니다.",
-        claudeCodeSummarizes: "이 세션이 대기 상태가 되면 Claude Code가 직접 요약을 만들어 두고, 캐시가 식으면 그 요약으로 바꿉니다. 여기서 선택하려면 Claude Code 설정에 \"idleCompaction\": false를 넣으세요.")
+        claudeCodeSummarizes: "이 세션이 대기 상태가 되면 Claude Code가 직접 요약을 만들어 두고, 캐시가 식으면 그 요약으로 바꿉니다. 여기서 선택하려면 Claude Code 설정에 \"idleCompaction\": false를 넣으세요.",
+        limitReadAgo: "%@ 전 수치",
+        ledgerElsewhere: "이번 주 5시간 한도 사용량의 약 %d%%는 이 세션들 밖(Duet, 웹, 다른 기기)에서 쓰였습니다",
+        noAnswer: "이 세션이 응답하지 않습니다. 잠들어 있을 수 있습니다. 메시지를 보내면 깨어납니다.",
+        keepLargeWarm: "%@ 넘는 세션은 기본으로 보온",
+        shareWeek: "이미지로 복사",
+        shareCopied: "복사됨",
+        shareTitle: "나의 한 주, Claude Code",
+        turnsToCompact: "자동 압축까지 약 %d턴",
+        autoCompactAt: "자동 압축 %@",
+        flowTokens: "토큰", flowCost: "비용", flowRead: "캐시 읽기", flowNew: "신규", flowOutput: "출력",
+        archiveToggle: "압축 전에 대화 저장",
+        archiveRedact: "저장할 때 API 키와 토큰 가리기",
+        archiveUsage: "저장된 압축: %d · %@",
+        archiveReveal: "Finder에서 보기",
+        archiveTrash: "휴지통으로 이동",
+        archiveOlder: "%d일보다 오래된 항목",
+        archiveAll: "전체",
+        archiveAsk: "압축할 때마다 그 전의 전체 대화를 이 Mac에 저장할 수 있습니다. 요약에서 빠진 세부 내용을 나중에 찾아볼 수 있습니다. 어디로도 전송하지 않습니다.",
+        archiveTurnOn: "켜기",
+        ledgerLimitWent: "프로젝트별 5시간 사용량",
+        notifyBurnTitle: "주간 한도: 최근 1시간에 %d%% 사용",
+        notifyBurnBody: "주로 %@.",
+        agentsThisTurn: "이번 턴에 시작된 서브에이전트: %d",
+        ledgerSurprises: "원인 불명의 캐시 무효화 %d회 · %@ 토큰 다시 기록",
+        copyReport: "보고서 복사",
+        ledgerVersionGrowth: "%@부터 턴마다 컨텍스트가 %@배 더 늘어남")
 
     static let de = Strings(
         fiveHourTitle: "5-Stunden-Limit", sevenDayTitle: "7-Tage-Limit", used: "Genutzt", noReading: "Noch kein Wert",
@@ -1328,7 +1504,33 @@ extension Strings {
         compactInstructions: "Beim Komprimieren in der Zusammenfassung behalten",
         compactInstructionsNote: "Wird mit den Komprimierungen gesendet, die CacheCue für dich ausführt. Leer lassen für die eigene Zusammenfassung von Claude Code.",
         adviceNearCompactDetail: "Bis zur automatischen Komprimierung fehlen noch etwa %@ Tokens. Sie wählt ihren Zeitpunkt selbst, womöglich mitten in der Aufgabe.",
-        claudeCodeSummarizes: "Claude Code fasst diese Sitzung selbst zusammen, sobald sie ruht, und verwendet die Zusammenfassung, wenn der Cache kalt geworden ist. Um hier zu wählen, setze \"idleCompaction\": false in den Einstellungen von Claude Code.")
+        claudeCodeSummarizes: "Claude Code fasst diese Sitzung selbst zusammen, sobald sie ruht, und verwendet die Zusammenfassung, wenn der Cache kalt geworden ist. Um hier zu wählen, setze \"idleCompaction\": false in den Einstellungen von Claude Code.",
+        limitReadAgo: "Stand von vor %@",
+        ledgerElsewhere: "Etwa %d%% der 5-Stunden-Nutzung dieser Woche entstanden außerhalb dieser Sitzungen (Duet, Web, andere Geräte)",
+        noAnswer: "Keine Antwort von dieser Sitzung: Sie schläft vielleicht. Sende ihr eine Nachricht, um sie zu wecken.",
+        keepLargeWarm: "Sitzungen über %@ warm halten",
+        shareWeek: "Als Bild kopieren",
+        shareCopied: "Kopiert",
+        shareTitle: "Meine Woche mit Claude Code",
+        turnsToCompact: "Runden bis zur automatischen Komprimierung: etwa %d",
+        autoCompactAt: "Auto-Komprimierung bei %@",
+        flowTokens: "Tokens", flowCost: "Kosten", flowRead: "Cache gelesen", flowNew: "Neu", flowOutput: "Ausgabe",
+        archiveToggle: "Unterhaltungen vor dem Komprimieren sichern",
+        archiveRedact: "API-Schlüssel und Tokens in den Kopien schwärzen",
+        archiveUsage: "Gesicherte Komprimierungen: %d · %@",
+        archiveReveal: "Im Finder zeigen",
+        archiveTrash: "In den Papierkorb legen",
+        archiveOlder: "Älter als %d Tage",
+        archiveAll: "Alles",
+        archiveAsk: "Vor jeder Komprimierung kann CacheCue die ganze Unterhaltung auf diesem Mac sichern, damit Details, die die Zusammenfassung weglässt, greifbar bleiben. Nichts wird irgendwohin gesendet.",
+        archiveTurnOn: "Einschalten",
+        ledgerLimitWent: "5-Stunden-Nutzung nach Projekt",
+        notifyBurnTitle: "Wochenlimit: %d %% in der letzten Stunde verbraucht",
+        notifyBurnBody: "Vor allem %@.",
+        agentsThisTurn: "In dieser Runde gestartete Subagenten: %d",
+        ledgerSurprises: "Cache ohne Grund ungültig: %d-mal · %@ Tokens neu geschrieben",
+        copyReport: "Bericht kopieren",
+        ledgerVersionGrowth: "Seit %@ wächst der Kontext pro Runde %@-mal so stark")
 
     static let fr = Strings(
         fiveHourTitle: "Limite 5 heures", sevenDayTitle: "Limite 7 jours", used: "Utilisé", noReading: "Pas encore de mesure",
@@ -1488,7 +1690,33 @@ extension Strings {
         compactInstructions: "En compactant, demander au résumé de garder",
         compactInstructionsNote: "Envoyé avec les compactages que CacheCue lance pour vous. Laissez vide pour le résumé propre à Claude Code.",
         adviceNearCompactDetail: "Le compactage automatique est à environ %@ tokens. Il choisira son moment, peut-être en pleine tâche.",
-        claudeCodeSummarizes: "Claude Code résume lui-même cette session dès qu’elle est inactive, et utilise ce résumé quand le cache a refroidi. Pour choisir ici, mettez \"idleCompaction\": false dans les réglages de Claude Code.")
+        claudeCodeSummarizes: "Claude Code résume lui-même cette session dès qu’elle est inactive, et utilise ce résumé quand le cache a refroidi. Pour choisir ici, mettez \"idleCompaction\": false dans les réglages de Claude Code.",
+        limitReadAgo: "Relevé d’il y a %@",
+        ledgerElsewhere: "Environ %d%% de l’usage de la limite de 5 heures cette semaine vient d’ailleurs que ces sessions (Duet, le web, d’autres appareils)",
+        noAnswer: "Pas de réponse de cette session : elle est peut-être en veille. Envoyez-lui un message pour la réveiller.",
+        keepLargeWarm: "Garder au chaud les sessions de plus de %@",
+        shareWeek: "Copier en image",
+        shareCopied: "Copié",
+        shareTitle: "Ma semaine avec Claude Code",
+        turnsToCompact: "Tours avant le compactage automatique : environ %d",
+        autoCompactAt: "Compactage auto à %@",
+        flowTokens: "Tokens", flowCost: "Coût", flowRead: "Lu du cache", flowNew: "Nouveau", flowOutput: "Sortie",
+        archiveToggle: "Enregistrer les conversations avant le compactage",
+        archiveRedact: "Masquer les clés API et les jetons dans les copies",
+        archiveUsage: "Compactages enregistrés : %d · %@",
+        archiveReveal: "Afficher dans le Finder",
+        archiveTrash: "Placer dans la corbeille",
+        archiveOlder: "Plus de %d jours",
+        archiveAll: "Tout",
+        archiveAsk: "Avant chaque compactage, CacheCue peut enregistrer toute la conversation sur ce Mac, pour que les détails que le résumé laisse de côté restent à portée de main. Rien n'est envoyé nulle part.",
+        archiveTurnOn: "Activer",
+        ledgerLimitWent: "Usage 5 heures par projet",
+        notifyBurnTitle: "Limite hebdomadaire : %d %% utilisés en une heure",
+        notifyBurnBody: "Surtout %@.",
+        agentsThisTurn: "Sous-agents lancés pendant ce tour : %d",
+        ledgerSurprises: "Invalidations inexpliquées du cache : %d · %@ tokens réécrits",
+        copyReport: "Copier le rapport",
+        ledgerVersionGrowth: "Depuis %@, chaque tour ajoute %@× plus de contexte")
 
     static let es = Strings(
         fiveHourTitle: "Límite de 5 horas", sevenDayTitle: "Límite de 7 días", used: "Usado", noReading: "Aún sin datos",
@@ -1648,7 +1876,33 @@ extension Strings {
         compactInstructions: "Al compactar, pedir al resumen que conserve",
         compactInstructionsNote: "Se envía con las compactaciones que CacheCue ejecuta por ti. Déjalo vacío para usar el resumen propio de Claude Code.",
         adviceNearCompactDetail: "Faltan unos %@ tokens para la compactación automática. Elegirá su momento, quizá a mitad de tarea.",
-        claudeCodeSummarizes: "Claude Code resume esta sesión por sí mismo cuando queda inactiva y usa el resumen cuando la caché se ha enfriado. Para elegir aquí, pon \"idleCompaction\": false en los ajustes de Claude Code.")
+        claudeCodeSummarizes: "Claude Code resume esta sesión por sí mismo cuando queda inactiva y usa el resumen cuando la caché se ha enfriado. Para elegir aquí, pon \"idleCompaction\": false en los ajustes de Claude Code.",
+        limitReadAgo: "Lectura de hace %@",
+        ledgerElsewhere: "Cerca del %d%% del uso del límite de 5 horas de esta semana fue fuera de estas sesiones (Duet, la web, otros dispositivos)",
+        noAnswer: "Esta sesión no responde: puede estar dormida. Envíale un mensaje para despertarla.",
+        keepLargeWarm: "Mantener calientes las sesiones de más de %@",
+        shareWeek: "Copiar como imagen",
+        shareCopied: "Copiado",
+        shareTitle: "Mi semana con Claude Code",
+        turnsToCompact: "Turnos hasta la compactación automática: unos %d",
+        autoCompactAt: "Compactación automática a %@",
+        flowTokens: "Tokens", flowCost: "Coste", flowRead: "De caché", flowNew: "Nuevo", flowOutput: "Salida",
+        archiveToggle: "Guardar las conversaciones antes de compactar",
+        archiveRedact: "Ocultar claves API y tokens en las copias",
+        archiveUsage: "Compactaciones guardadas: %d · %@",
+        archiveReveal: "Mostrar en el Finder",
+        archiveTrash: "Mover a la papelera",
+        archiveOlder: "Más de %d días",
+        archiveAll: "Todo",
+        archiveAsk: "Antes de cada compactación, CacheCue puede guardar la conversación completa en este Mac, para que los detalles que el resumen deja fuera sigan a mano. No se envía nada a ningún sitio.",
+        archiveTurnOn: "Activar",
+        ledgerLimitWent: "Uso de 5 horas por proyecto",
+        notifyBurnTitle: "Límite semanal: %d %% usado en la última hora",
+        notifyBurnBody: "Sobre todo %@.",
+        agentsThisTurn: "Subagentes iniciados en este turno: %d",
+        ledgerSurprises: "Invalidaciones de la caché sin explicación: %d · %@ tokens reescritos",
+        copyReport: "Copiar informe",
+        ledgerVersionGrowth: "Desde %@, cada turno añade %@× más contexto")
 
     static let pt = Strings(
         fiveHourTitle: "Limite de 5 horas", sevenDayTitle: "Limite de 7 dias", used: "Usado", noReading: "Ainda sem dados",
@@ -1808,7 +2062,33 @@ extension Strings {
         compactInstructions: "Ao compactar, pedir ao resumo que mantenha",
         compactInstructionsNote: "Enviado com as compactações que o CacheCue executa por você. Deixe vazio para usar o resumo do próprio Claude Code.",
         adviceNearCompactDetail: "Faltam cerca de %@ tokens para a compactação automática. Ela escolherá o momento, talvez no meio da tarefa.",
-        claudeCodeSummarizes: "O Claude Code resume esta sessão sozinho quando ela fica ociosa e usa o resumo quando o cache esfria. Para escolher aqui, defina \"idleCompaction\": false nas configurações do Claude Code.")
+        claudeCodeSummarizes: "O Claude Code resume esta sessão sozinho quando ela fica ociosa e usa o resumo quando o cache esfria. Para escolher aqui, defina \"idleCompaction\": false nas configurações do Claude Code.",
+        limitReadAgo: "Leitura de %@ atrás",
+        ledgerElsewhere: "Cerca de %d%% do uso do limite de 5 horas desta semana foi fora destas sessões (Duet, web, outros dispositivos)",
+        noAnswer: "Sem resposta desta sessão: ela pode estar dormindo. Envie uma mensagem para acordá-la.",
+        keepLargeWarm: "Manter aquecidas as sessões acima de %@",
+        shareWeek: "Copiar como imagem",
+        shareCopied: "Copiado",
+        shareTitle: "Minha semana com o Claude Code",
+        turnsToCompact: "Turnos até a compactação automática: cerca de %d",
+        autoCompactAt: "Compactação automática em %@",
+        flowTokens: "Tokens", flowCost: "Custo", flowRead: "Lido do cache", flowNew: "Novo", flowOutput: "Saída",
+        archiveToggle: "Guardar as conversas antes de compactar",
+        archiveRedact: "Ocultar chaves de API e tokens nas cópias",
+        archiveUsage: "Compactações guardadas: %d · %@",
+        archiveReveal: "Mostrar no Finder",
+        archiveTrash: "Mover para o Lixo",
+        archiveOlder: "Mais de %d dias",
+        archiveAll: "Tudo",
+        archiveAsk: "Antes de cada compactação, o CacheCue pode guardar a conversa completa neste Mac, para que os detalhes que o resumo deixa de fora continuem à mão. Nada é enviado para lugar nenhum.",
+        archiveTurnOn: "Ativar",
+        ledgerLimitWent: "Uso de 5 horas por projeto",
+        notifyBurnTitle: "Limite semanal: %d%% usado na última hora",
+        notifyBurnBody: "Principalmente %@.",
+        agentsThisTurn: "Subagentes iniciados neste turno: %d",
+        ledgerSurprises: "Invalidações do cache sem explicação: %d · %@ tokens reescritos",
+        copyReport: "Copiar relatório",
+        ledgerVersionGrowth: "Desde %@, cada turno adiciona %@× mais contexto")
 
     static let it = Strings(
         fiveHourTitle: "Limite 5 ore", sevenDayTitle: "Limite 7 giorni", used: "Usato", noReading: "Nessun dato",
@@ -1968,7 +2248,33 @@ extension Strings {
         compactInstructions: "Nel compattare, chiedi al riassunto di tenere",
         compactInstructionsNote: "Inviato con le compattazioni che CacheCue esegue per te. Lascia vuoto per il riassunto di Claude Code.",
         adviceNearCompactDetail: "Mancano circa %@ token alla compattazione automatica. Sceglierà da sé il momento, magari a metà attività.",
-        claudeCodeSummarizes: "Claude Code riassume da solo questa sessione quando resta inattiva e usa il riassunto quando la cache si è raffreddata. Per scegliere qui, imposta \"idleCompaction\": false nelle impostazioni di Claude Code.")
+        claudeCodeSummarizes: "Claude Code riassume da solo questa sessione quando resta inattiva e usa il riassunto quando la cache si è raffreddata. Per scegliere qui, imposta \"idleCompaction\": false nelle impostazioni di Claude Code.",
+        limitReadAgo: "Lettura di %@ fa",
+        ledgerElsewhere: "Circa il %d%% dell’uso del limite di 5 ore di questa settimana è avvenuto fuori da queste sessioni (Duet, web, altri dispositivi)",
+        noAnswer: "Nessuna risposta da questa sessione: forse è in pausa. Inviale un messaggio per riattivarla.",
+        keepLargeWarm: "Tieni calde le sessioni oltre %@",
+        shareWeek: "Copia come immagine",
+        shareCopied: "Copiato",
+        shareTitle: "La mia settimana con Claude Code",
+        turnsToCompact: "Turni alla compattazione automatica: circa %d",
+        autoCompactAt: "Compattazione automatica a %@",
+        flowTokens: "Token", flowCost: "Costo", flowRead: "Da cache", flowNew: "Nuovo", flowOutput: "Output",
+        archiveToggle: "Salva le conversazioni prima di compattare",
+        archiveRedact: "Nascondi chiavi API e token nelle copie",
+        archiveUsage: "Compattazioni salvate: %d · %@",
+        archiveReveal: "Mostra nel Finder",
+        archiveTrash: "Sposta nel Cestino",
+        archiveOlder: "Più vecchie di %d giorni",
+        archiveAll: "Tutto",
+        archiveAsk: "Prima di ogni compattazione, CacheCue può salvare l'intera conversazione su questo Mac, così i dettagli che il riepilogo tralascia restano a portata di mano. Niente viene inviato altrove.",
+        archiveTurnOn: "Attiva",
+        ledgerLimitWent: "Uso 5 ore per progetto",
+        notifyBurnTitle: "Limite settimanale: %d%% usato nell'ultima ora",
+        notifyBurnBody: "Soprattutto %@.",
+        agentsThisTurn: "Subagenti avviati in questo turno: %d",
+        ledgerSurprises: "Invalidazioni della cache senza spiegazione: %d · %@ token riscritti",
+        copyReport: "Copia rapporto",
+        ledgerVersionGrowth: "Da %@ ogni turno aggiunge %@× più contesto")
 
     static let nl = Strings(
         fiveHourTitle: "5-uurslimiet", sevenDayTitle: "7-dagenlimiet", used: "Gebruikt", noReading: "Nog geen meting",
@@ -2128,7 +2434,33 @@ extension Strings {
         compactInstructions: "Bij compacten de samenvatting laten bewaren",
         compactInstructionsNote: "Wordt meegestuurd met de compacties die CacheCue voor je uitvoert. Laat leeg voor de eigen samenvatting van Claude Code.",
         adviceNearCompactDetail: "Automatisch compacten is nog ongeveer %@ tokens weg. Het kiest zelf een moment, misschien midden in een taak.",
-        claudeCodeSummarizes: "Claude Code vat deze sessie zelf samen zodra ze stilstaat en gebruikt die samenvatting als de cache koud is geworden. Wil je hier kiezen, zet dan \"idleCompaction\": false in de instellingen van Claude Code.")
+        claudeCodeSummarizes: "Claude Code vat deze sessie zelf samen zodra ze stilstaat en gebruikt die samenvatting als de cache koud is geworden. Wil je hier kiezen, zet dan \"idleCompaction\": false in de instellingen van Claude Code.",
+        limitReadAgo: "Stand van %@ geleden",
+        ledgerElsewhere: "Ongeveer %d%% van het 5-uursverbruik van deze week kwam van buiten deze sessies (Duet, het web, andere apparaten)",
+        noAnswer: "Geen antwoord van deze sessie: ze slaapt misschien. Stuur een bericht om haar te wekken.",
+        keepLargeWarm: "Sessies boven %@ warm houden",
+        shareWeek: "Kopieer als afbeelding",
+        shareCopied: "Gekopieerd",
+        shareTitle: "Mijn week met Claude Code",
+        turnsToCompact: "Beurten tot automatisch compacten: ongeveer %d",
+        autoCompactAt: "Automatisch compacten bij %@",
+        flowTokens: "Tokens", flowCost: "Kosten", flowRead: "Uit cache", flowNew: "Nieuw", flowOutput: "Uitvoer",
+        archiveToggle: "Gesprekken bewaren vóór het compacten",
+        archiveRedact: "API-sleutels en tokens in de kopieën afschermen",
+        archiveUsage: "Bewaarde compacts: %d · %@",
+        archiveReveal: "Toon in Finder",
+        archiveTrash: "Verplaats naar prullenmand",
+        archiveOlder: "Ouder dan %d dagen",
+        archiveAll: "Alles",
+        archiveAsk: "Vóór elke compact kan CacheCue het hele gesprek op deze Mac bewaren, zodat details die de samenvatting weglaat binnen bereik blijven. Er wordt niets verstuurd.",
+        archiveTurnOn: "Zet aan",
+        ledgerLimitWent: "5-uursgebruik per project",
+        notifyBurnTitle: "Weeklimiet: %d%% gebruikt in het afgelopen uur",
+        notifyBurnBody: "Vooral %@.",
+        agentsThisTurn: "Subagents gestart in deze beurt: %d",
+        ledgerSurprises: "Cache zonder reden ongeldig: %d keer · %@ tokens opnieuw geschreven",
+        copyReport: "Kopieer rapport",
+        ledgerVersionGrowth: "Sinds %@ voegt elke beurt %@× meer context toe")
 
     static let sv = Strings(
         fiveHourTitle: "5-timmarsgräns", sevenDayTitle: "7-dagarsgräns", used: "Använt", noReading: "Inget värde än",
@@ -2288,7 +2620,33 @@ extension Strings {
         compactInstructions: "Be sammanfattningen behålla vid komprimering",
         compactInstructionsNote: "Skickas med de komprimeringar CacheCue kör åt dig. Lämna tomt för Claude Codes egen sammanfattning.",
         adviceNearCompactDetail: "Automatisk komprimering är ungefär %@ tokens bort. Den väljer själv sin tidpunkt, kanske mitt i en uppgift.",
-        claudeCodeSummarizes: "Claude Code sammanfattar själv den här sessionen när den är inaktiv och använder sammanfattningen när cachen har blivit kall. Vill du välja här, sätt \"idleCompaction\": false i Claude Codes inställningar.")
+        claudeCodeSummarizes: "Claude Code sammanfattar själv den här sessionen när den är inaktiv och använder sammanfattningen när cachen har blivit kall. Vill du välja här, sätt \"idleCompaction\": false i Claude Codes inställningar.",
+        limitReadAgo: "Avläsning från %@ sedan",
+        ledgerElsewhere: "Ungefär %d%% av veckans 5-timmarsanvändning skedde utanför de här sessionerna (Duet, webben, andra enheter)",
+        noAnswer: "Inget svar från den här sessionen: den kanske sover. Skicka ett meddelande för att väcka den.",
+        keepLargeWarm: "Håll sessioner över %@ varma",
+        shareWeek: "Kopiera som bild",
+        shareCopied: "Kopierat",
+        shareTitle: "Min vecka med Claude Code",
+        turnsToCompact: "Turer till automatisk komprimering: cirka %d",
+        autoCompactAt: "Automatisk komprimering vid %@",
+        flowTokens: "Tokens", flowCost: "Kostnad", flowRead: "Läst från cache", flowNew: "Nytt", flowOutput: "Utdata",
+        archiveToggle: "Spara konversationer före komprimering",
+        archiveRedact: "Dölj API-nycklar och tokens i kopiorna",
+        archiveUsage: "Sparade komprimeringar: %d · %@",
+        archiveReveal: "Visa i Finder",
+        archiveTrash: "Flytta till papperskorgen",
+        archiveOlder: "Äldre än %d dagar",
+        archiveAll: "Allt",
+        archiveAsk: "Före varje komprimering kan CacheCue spara hela konversationen på den här Macen, så att detaljer som sammanfattningen utelämnar finns kvar inom räckhåll. Inget skickas någonstans.",
+        archiveTurnOn: "Slå på",
+        ledgerLimitWent: "5-timmarsanvändning per projekt",
+        notifyBurnTitle: "Veckogräns: %d %% använt den senaste timmen",
+        notifyBurnBody: "Främst %@.",
+        agentsThisTurn: "Underagenter startade i den här turen: %d",
+        ledgerSurprises: "Oförklarade cachebrott: %d · %@ tokens omskrivna",
+        copyReport: "Kopiera rapport",
+        ledgerVersionGrowth: "Sedan %@ lägger varje tur till %@× mer kontext")
 
     static let pl = Strings(
         fiveHourTitle: "Limit 5-godzinny", sevenDayTitle: "Limit 7-dniowy", used: "Użyto", noReading: "Brak odczytu",
@@ -2448,7 +2806,33 @@ extension Strings {
         compactInstructions: "Przy kompaktowaniu poproś podsumowanie o zachowanie",
         compactInstructionsNote: "Wysyłane z kompaktowaniami, które CacheCue uruchamia za ciebie. Zostaw puste, by użyć podsumowania samego Claude Code.",
         adviceNearCompactDetail: "Do automatycznego kompaktowania zostało około %@ tokenów. Samo wybierze moment, być może w środku zadania.",
-        claudeCodeSummarizes: "Claude Code sam streszcza tę sesję, gdy jest bezczynna, i używa streszczenia, gdy pamięć podręczna wystygnie. Aby wybierać tutaj, ustaw \"idleCompaction\": false w ustawieniach Claude Code.")
+        claudeCodeSummarizes: "Claude Code sam streszcza tę sesję, gdy jest bezczynna, i używa streszczenia, gdy pamięć podręczna wystygnie. Aby wybierać tutaj, ustaw \"idleCompaction\": false w ustawieniach Claude Code.",
+        limitReadAgo: "Odczyt sprzed %@",
+        ledgerElsewhere: "Około %d%% zużycia limitu 5-godzinnego w tym tygodniu było poza tymi sesjami (Duet, sieć, inne urządzenia)",
+        noAnswer: "Brak odpowiedzi z tej sesji: może być uśpiona. Wyślij jej wiadomość, aby ją obudzić.",
+        keepLargeWarm: "Utrzymuj ciepłe sesje powyżej %@",
+        shareWeek: "Kopiuj jako obraz",
+        shareCopied: "Skopiowano",
+        shareTitle: "Mój tydzień z Claude Code",
+        turnsToCompact: "Tur do automatycznego kompaktowania: około %d",
+        autoCompactAt: "Autokompaktowanie przy %@",
+        flowTokens: "Tokeny", flowCost: "Koszt", flowRead: "Z cache", flowNew: "Nowe", flowOutput: "Wyjście",
+        archiveToggle: "Zapisuj rozmowy przed kompaktowaniem",
+        archiveRedact: "Zakrywaj klucze API i tokeny w kopiach",
+        archiveUsage: "Zapisane kompaktowania: %d · %@",
+        archiveReveal: "Pokaż w Finderze",
+        archiveTrash: "Przenieś do Kosza",
+        archiveOlder: "Starsze niż %d dni",
+        archiveAll: "Wszystko",
+        archiveAsk: "Przed każdym kompaktowaniem CacheCue może zapisać całą rozmowę na tym Macu, aby szczegóły pominięte w podsumowaniu były pod ręką. Nic nie jest nigdzie wysyłane.",
+        archiveTurnOn: "Włącz",
+        ledgerLimitWent: "Użycie 5-godzinne według projektu",
+        notifyBurnTitle: "Limit tygodniowy: %d%% zużyte w ostatniej godzinie",
+        notifyBurnBody: "Głównie %@.",
+        agentsThisTurn: "Subagenci uruchomieni w tej turze: %d",
+        ledgerSurprises: "Niewyjaśnione unieważnienia pamięci podręcznej: %d · %@ tokenów zapisanych ponownie",
+        copyReport: "Kopiuj raport",
+        ledgerVersionGrowth: "Od %@ każda tura dodaje %@× więcej kontekstu")
 
     static let ru = Strings(
         fiveHourTitle: "Лимит на 5 часов", sevenDayTitle: "Лимит на 7 дней", used: "Использовано", noReading: "Данных пока нет",
@@ -2608,7 +2992,33 @@ extension Strings {
         compactInstructions: "При сжатии просить сводку сохранить",
         compactInstructionsNote: "Отправляется вместе со сжатиями, которые CacheCue запускает за вас. Оставьте пустым, чтобы использовать сводку самого Claude Code.",
         adviceNearCompactDetail: "До автосжатия осталось около %@ токенов. Момент оно выберет само, возможно посреди задачи.",
-        claudeCodeSummarizes: "Claude Code сам готовит сводку этой сессии, когда она простаивает, и подставляет её, когда кэш остынет. Чтобы выбирать здесь, укажите \"idleCompaction\": false в настройках Claude Code.")
+        claudeCodeSummarizes: "Claude Code сам готовит сводку этой сессии, когда она простаивает, и подставляет её, когда кэш остынет. Чтобы выбирать здесь, укажите \"idleCompaction\": false в настройках Claude Code.",
+        limitReadAgo: "Показание %@ назад",
+        ledgerElsewhere: "Около %d%% расхода 5-часового лимита за эту неделю пришлось не на эти сессии (Duet, веб, другие устройства)",
+        noAnswer: "Сессия не отвечает: возможно, она спит. Отправьте ей сообщение, чтобы разбудить.",
+        keepLargeWarm: "Держать тёплыми сессии больше %@",
+        shareWeek: "Скопировать как изображение",
+        shareCopied: "Скопировано",
+        shareTitle: "Моя неделя с Claude Code",
+        turnsToCompact: "Ходов до автосжатия: около %d",
+        autoCompactAt: "Автосжатие на %@",
+        flowTokens: "Токены", flowCost: "Стоимость", flowRead: "Из кэша", flowNew: "Новое", flowOutput: "Вывод",
+        archiveToggle: "Сохранять разговоры перед сжатием",
+        archiveRedact: "Скрывать API-ключи и токены в копиях",
+        archiveUsage: "Сохранено сжатий: %d · %@",
+        archiveReveal: "Показать в Finder",
+        archiveTrash: "Переместить в Корзину",
+        archiveOlder: "Старше %d дней",
+        archiveAll: "Всё",
+        archiveAsk: "Перед каждым сжатием CacheCue может сохранять весь разговор на этом Mac, чтобы детали, которые сводка опускает, оставались под рукой. Ничего никуда не отправляется.",
+        archiveTurnOn: "Включить",
+        ledgerLimitWent: "5-часовой лимит по проектам",
+        notifyBurnTitle: "Недельный лимит: %d%% за последний час",
+        notifyBurnBody: "В основном %@.",
+        agentsThisTurn: "Субагентов запущено за этот ход: %d",
+        ledgerSurprises: "Необъяснимых сбросов кэша: %d · %@ токенов записано заново",
+        copyReport: "Скопировать отчёт",
+        ledgerVersionGrowth: "С %@ каждый ход добавляет в %@ раза больше контекста")
 
     static let tr = Strings(
         fiveHourTitle: "5 Saatlik Limit", sevenDayTitle: "7 Günlük Limit", used: "Kullanıldı", noReading: "Henüz veri yok",
@@ -2768,7 +3178,33 @@ extension Strings {
         compactInstructions: "Sıkıştırırken özetten korumasını iste",
         compactInstructionsNote: "CacheCue'nun sizin için çalıştırdığı sıkıştırmalarla gönderilir. Claude Code'un kendi özeti için boş bırakın.",
         adviceNearCompactDetail: "Otomatik sıkıştırmaya yaklaşık %@ token kaldı. Anını kendi seçer, belki görevin ortasında.",
-        claudeCodeSummarizes: "Claude Code bu oturum boşta kalınca özetini kendisi hazırlar ve önbellek soğuduğunda o özeti kullanır. Burada seçmek için Claude Code ayarlarında \"idleCompaction\": false yapın.")
+        claudeCodeSummarizes: "Claude Code bu oturum boşta kalınca özetini kendisi hazırlar ve önbellek soğuduğunda o özeti kullanır. Burada seçmek için Claude Code ayarlarında \"idleCompaction\": false yapın.",
+        limitReadAgo: "%@ önceki okuma",
+        ledgerElsewhere: "Bu haftaki 5 saatlik kullanımın yaklaşık %d%% kadarı bu oturumların dışında oldu (Duet, web, diğer cihazlar)",
+        noAnswer: "Bu oturumdan yanıt yok: uyuyor olabilir. Uyandırmak için bir mesaj gönderin.",
+        keepLargeWarm: "%@ üzerindeki oturumları sıcak tut",
+        shareWeek: "Görsel olarak kopyala",
+        shareCopied: "Kopyalandı",
+        shareTitle: "Claude Code ile haftam",
+        turnsToCompact: "Otomatik sıkıştırmaya kalan tur: yaklaşık %d",
+        autoCompactAt: "Otomatik sıkıştırma: %@",
+        flowTokens: "Token", flowCost: "Maliyet", flowRead: "Önbellekten", flowNew: "Yeni", flowOutput: "Çıktı",
+        archiveToggle: "Sıkıştırmadan önce konuşmaları kaydet",
+        archiveRedact: "Kopyalarda API anahtarlarını ve token'ları gizle",
+        archiveUsage: "Kaydedilen sıkıştırmalar: %d · %@",
+        archiveReveal: "Finder'da göster",
+        archiveTrash: "Çöp Sepeti'ne taşı",
+        archiveOlder: "%d günden eski",
+        archiveAll: "Tümü",
+        archiveAsk: "Her sıkıştırmadan önce CacheCue tüm konuşmayı bu Mac'e kaydedebilir; özetin dışarıda bıraktığı ayrıntılar elinizin altında kalır. Hiçbir yere gönderilmez.",
+        archiveTurnOn: "Aç",
+        ledgerLimitWent: "Projeye göre 5 saatlik kullanım",
+        notifyBurnTitle: "Haftalık limit: son bir saatte %%%d kullanıldı",
+        notifyBurnBody: "Çoğunlukla %@.",
+        agentsThisTurn: "Bu turda başlatılan alt ajanlar: %d",
+        ledgerSurprises: "Önbellek nedensiz biçimde %d kez bozuldu · %@ token yeniden yazıldı",
+        copyReport: "Raporu kopyala",
+        ledgerVersionGrowth: "%@ sürümünden beri her tur %@ kat daha fazla bağlam ekliyor")
 
     static let id = Strings(
         fiveHourTitle: "Batas 5 Jam", sevenDayTitle: "Batas 7 Hari", used: "Terpakai", noReading: "Belum ada data",
@@ -2928,7 +3364,33 @@ extension Strings {
         compactInstructions: "Saat memadatkan, minta ringkasan menyimpan",
         compactInstructionsNote: "Dikirim bersama pemadatan yang dijalankan CacheCue untuk Anda. Kosongkan untuk memakai ringkasan Claude Code sendiri.",
         adviceNearCompactDetail: "Pemadatan otomatis tinggal sekitar %@ token lagi. Ia memilih waktunya sendiri, mungkin di tengah tugas.",
-        claudeCodeSummarizes: "Claude Code meringkas sesi ini sendiri saat sesi diam, lalu memakai ringkasan itu ketika cache sudah dingin. Untuk memilih di sini, setel \"idleCompaction\": false di pengaturan Claude Code.")
+        claudeCodeSummarizes: "Claude Code meringkas sesi ini sendiri saat sesi diam, lalu memakai ringkasan itu ketika cache sudah dingin. Untuk memilih di sini, setel \"idleCompaction\": false di pengaturan Claude Code.",
+        limitReadAgo: "Pembacaan %@ lalu",
+        ledgerElsewhere: "Sekitar %d%% pemakaian batas 5 jam minggu ini terjadi di luar sesi-sesi ini (Duet, web, perangkat lain)",
+        noAnswer: "Tidak ada jawaban dari sesi ini: mungkin sedang tidur. Kirim pesan untuk membangunkannya.",
+        keepLargeWarm: "Jaga sesi di atas %@ tetap hangat",
+        shareWeek: "Salin sebagai gambar",
+        shareCopied: "Disalin",
+        shareTitle: "Minggu saya bersama Claude Code",
+        turnsToCompact: "Giliran hingga pemadatan otomatis: sekitar %d",
+        autoCompactAt: "Pemadatan otomatis di %@",
+        flowTokens: "Token", flowCost: "Biaya", flowRead: "Dari cache", flowNew: "Baru", flowOutput: "Output",
+        archiveToggle: "Simpan percakapan sebelum pemadatan",
+        archiveRedact: "Samarkan kunci API dan token di salinan",
+        archiveUsage: "Pemadatan tersimpan: %d · %@",
+        archiveReveal: "Tampilkan di Finder",
+        archiveTrash: "Pindahkan ke Tong Sampah",
+        archiveOlder: "Lebih lama dari %d hari",
+        archiveAll: "Semua",
+        archiveAsk: "Sebelum setiap pemadatan, CacheCue dapat menyimpan seluruh percakapan di Mac ini, agar detail yang tidak masuk ringkasan tetap bisa dicari. Tidak ada yang dikirim ke mana pun.",
+        archiveTurnOn: "Aktifkan",
+        ledgerLimitWent: "Penggunaan 5 jam per proyek",
+        notifyBurnTitle: "Batas mingguan: %d%% terpakai dalam satu jam terakhir",
+        notifyBurnBody: "Terutama %@.",
+        agentsThisTurn: "Subagen yang dimulai pada giliran ini: %d",
+        ledgerSurprises: "Cache rusak tanpa sebab %d kali · %@ token ditulis ulang",
+        copyReport: "Salin laporan",
+        ledgerVersionGrowth: "Sejak %@, tiap giliran menambah konteks %@× lebih banyak")
 
     static let vi = Strings(
         fiveHourTitle: "Giới hạn 5 giờ", sevenDayTitle: "Giới hạn 7 ngày", used: "Đã dùng", noReading: "Chưa có số liệu",
@@ -2937,7 +3399,7 @@ extension Strings {
         turnHit: "Cache (lượt này)", avgHit: "Cache (trung bình)", cost: "Chi phí phiên", context: "Ngữ cảnh",
         cacheExpiresCaption: "nữa cache hết hạn", cacheActive: "Đang chạy · cache đang dùng",
         cacheExpired: "Cache đã hết hạn", cacheUnknown: "Bắt đầu đếm sau lượt tiếp theo",
-        activeCount: "%d đang hoạt động", idle: "Rảnh",
+        activeCount: "%d đang chạy", idle: "Rảnh",
         emptyTitle: "Không có phiên hoạt động trong 24 giờ qua",
         emptyHint: "Gửi một tin nhắn trong bất kỳ phiên Claude Code nào, số liệu sẽ hiện ở đây.",
         launchAtLogin: "Mở khi đăng nhập", quit: "Thoát", language: "Ngôn ngữ", followSystem: "Hệ thống",
@@ -3088,7 +3550,33 @@ extension Strings {
         compactInstructions: "Khi nén, yêu cầu bản tóm tắt giữ lại",
         compactInstructionsNote: "Được gửi kèm các lần nén CacheCue chạy thay bạn. Để trống để dùng bản tóm tắt của chính Claude Code.",
         adviceNearCompactDetail: "Còn khoảng %@ token nữa là tự động nén. Nó tự chọn thời điểm, có thể ngay giữa việc.",
-        claudeCodeSummarizes: "Claude Code tự tóm tắt phiên này khi phiên rảnh và dùng bản tóm tắt đó khi cache đã nguội. Muốn chọn ở đây, hãy đặt \"idleCompaction\": false trong cài đặt của Claude Code.")
+        claudeCodeSummarizes: "Claude Code tự tóm tắt phiên này khi phiên rảnh và dùng bản tóm tắt đó khi cache đã nguội. Muốn chọn ở đây, hãy đặt \"idleCompaction\": false trong cài đặt của Claude Code.",
+        limitReadAgo: "Số đọc từ %@ trước",
+        ledgerElsewhere: "Khoảng %d%% mức dùng giới hạn 5 giờ tuần này nằm ngoài các phiên này (Duet, web, thiết bị khác)",
+        noAnswer: "Phiên này không trả lời: có thể đang ngủ. Gửi một tin nhắn để đánh thức nó.",
+        keepLargeWarm: "Giữ ấm các phiên trên %@",
+        shareWeek: "Sao chép dạng ảnh",
+        shareCopied: "Đã sao chép",
+        shareTitle: "Tuần của tôi với Claude Code",
+        turnsToCompact: "Số lượt đến khi tự động nén: khoảng %d",
+        autoCompactAt: "Tự động nén ở %@",
+        flowTokens: "Token", flowCost: "Chi phí", flowRead: "Đọc từ cache", flowNew: "Mới", flowOutput: "Đầu ra",
+        archiveToggle: "Lưu hội thoại trước khi nén",
+        archiveRedact: "Che khóa API và token trong bản lưu",
+        archiveUsage: "Số lần nén đã lưu: %d · %@",
+        archiveReveal: "Hiển thị trong Finder",
+        archiveTrash: "Chuyển vào Thùng rác",
+        archiveOlder: "Cũ hơn %d ngày",
+        archiveAll: "Tất cả",
+        archiveAsk: "Trước mỗi lần nén, CacheCue có thể lưu toàn bộ hội thoại trên máy Mac này, để những chi tiết bản tóm tắt bỏ qua vẫn tra lại được. Không gửi đi đâu cả.",
+        archiveTurnOn: "Bật",
+        ledgerLimitWent: "Mức dùng 5 giờ theo dự án",
+        notifyBurnTitle: "Giới hạn tuần: đã dùng %d%% trong một giờ qua",
+        notifyBurnBody: "Chủ yếu là %@.",
+        agentsThisTurn: "Số subagent khởi chạy trong lượt này: %d",
+        ledgerSurprises: "Cache mất hiệu lực không rõ lý do %d lần · ghi lại %@ token",
+        copyReport: "Sao chép báo cáo",
+        ledgerVersionGrowth: "Từ %@, mỗi lượt thêm ngữ cảnh nhiều gấp %@ lần")
 
     static let th = Strings(
         fiveHourTitle: "โควตา 5 ชั่วโมง", sevenDayTitle: "โควตา 7 วัน", used: "ใช้ไป", noReading: "ยังไม่มีข้อมูล",
@@ -3248,7 +3736,33 @@ extension Strings {
         compactInstructions: "เมื่อบีบอัด ให้สรุปเก็บไว้",
         compactInstructionsNote: "ส่งไปพร้อมการบีบอัดที่ CacheCue ทำแทนคุณ เว้นว่างไว้เพื่อใช้สรุปของ Claude Code เอง",
         adviceNearCompactDetail: "อีกราว %@ โทเค็นจะถึงการบีบอัดอัตโนมัติ ซึ่งจะเลือกจังหวะเอง อาจเป็นกลางงาน",
-        claudeCodeSummarizes: "Claude Code จะสรุปเซสชันนี้เองเมื่อเซสชันว่าง และใช้สรุปนั้นเมื่อแคชเย็นแล้ว หากต้องการเลือกที่นี่ ให้ตั้ง \"idleCompaction\": false ในการตั้งค่าของ Claude Code")
+        claudeCodeSummarizes: "Claude Code จะสรุปเซสชันนี้เองเมื่อเซสชันว่าง และใช้สรุปนั้นเมื่อแคชเย็นแล้ว หากต้องการเลือกที่นี่ ให้ตั้ง \"idleCompaction\": false ในการตั้งค่าของ Claude Code",
+        limitReadAgo: "ค่าที่อ่านเมื่อ %@ ที่แล้ว",
+        ledgerElsewhere: "ราว %d%% ของการใช้ขีดจำกัด 5 ชั่วโมงในสัปดาห์นี้อยู่นอกเซสชันเหล่านี้ (Duet เว็บ อุปกรณ์อื่น)",
+        noAnswer: "เซสชันนี้ไม่ตอบ อาจกำลังหลับอยู่ ส่งข้อความเพื่อปลุก",
+        keepLargeWarm: "คงความอุ่นให้เซสชันที่เกิน %@",
+        shareWeek: "คัดลอกเป็นรูปภาพ",
+        shareCopied: "คัดลอกแล้ว",
+        shareTitle: "สัปดาห์ของฉันกับ Claude Code",
+        turnsToCompact: "อีกราว %d เทิร์นจะบีบอัดอัตโนมัติ",
+        autoCompactAt: "บีบอัดอัตโนมัติที่ %@",
+        flowTokens: "โทเค็น", flowCost: "ค่าใช้จ่าย", flowRead: "อ่านจากแคช", flowNew: "ใหม่", flowOutput: "เอาต์พุต",
+        archiveToggle: "บันทึกบทสนทนาก่อนบีบอัด",
+        archiveRedact: "ปิดบังคีย์ API และโทเค็นในสำเนา",
+        archiveUsage: "การบีบอัดที่บันทึกไว้: %d · %@",
+        archiveReveal: "แสดงใน Finder",
+        archiveTrash: "ย้ายไปถังขยะ",
+        archiveOlder: "เก่ากว่า %d วัน",
+        archiveAll: "ทั้งหมด",
+        archiveAsk: "ก่อนการบีบอัดทุกครั้ง CacheCue สามารถบันทึกบทสนทนาทั้งหมดไว้บน Mac เครื่องนี้ เพื่อให้รายละเอียดที่สรุปตัดออกยังค้นคืนได้ ไม่มีการส่งไปที่ใด",
+        archiveTurnOn: "เปิดใช้",
+        ledgerLimitWent: "การใช้โควตา 5 ชั่วโมงแยกตามโปรเจกต์",
+        notifyBurnTitle: "โควตารายสัปดาห์: ใช้ไป %d%% ในชั่วโมงที่ผ่านมา",
+        notifyBurnBody: "ส่วนใหญ่คือ %@",
+        agentsThisTurn: "ซับเอเจนต์ที่เริ่มในเทิร์นนี้: %d",
+        ledgerSurprises: "แคชใช้ไม่ได้โดยไม่ทราบสาเหตุ %d ครั้ง · เขียนใหม่ %@ โทเค็น",
+        copyReport: "คัดลอกรายงาน",
+        ledgerVersionGrowth: "ตั้งแต่ %@ แต่ละเทิร์นเพิ่มบริบทมากขึ้น %@ เท่า")
 
     static let hi = Strings(
         fiveHourTitle: "5 घंटे की सीमा", sevenDayTitle: "7 दिन की सीमा", used: "उपयोग", noReading: "अभी कोई डेटा नहीं",
@@ -3408,7 +3922,33 @@ extension Strings {
         compactInstructions: "कॉम्पैक्ट करते समय सारांश से यह रखने को कहें",
         compactInstructionsNote: "CacheCue आपके लिए जो कॉम्पैक्ट चलाता है, उनके साथ भेजा जाता है। Claude Code के अपने सारांश के लिए खाली छोड़ें।",
         adviceNearCompactDetail: "ऑटो-कॉम्पैक्ट लगभग %@ टोकन दूर है। वह अपना समय खुद चुनेगा, शायद काम के बीच में।",
-        claudeCodeSummarizes: "यह सत्र निष्क्रिय होने पर Claude Code खुद इसका सारांश बना लेता है और कैश ठंडा होने पर उसी का उपयोग करता है। यहाँ चुनने के लिए Claude Code की सेटिंग में \"idleCompaction\": false रखें।")
+        claudeCodeSummarizes: "यह सत्र निष्क्रिय होने पर Claude Code खुद इसका सारांश बना लेता है और कैश ठंडा होने पर उसी का उपयोग करता है। यहाँ चुनने के लिए Claude Code की सेटिंग में \"idleCompaction\": false रखें।",
+        limitReadAgo: "%@ पहले की रीडिंग",
+        ledgerElsewhere: "इस सप्ताह 5 घंटे की सीमा के उपयोग का लगभग %d%% इन सत्रों के बाहर हुआ (Duet, वेब, अन्य डिवाइस)",
+        noAnswer: "इस सत्र से कोई उत्तर नहीं: यह सोया हो सकता है। जगाने के लिए इसे संदेश भेजें।",
+        keepLargeWarm: "%@ से बड़े सत्रों को गर्म रखें",
+        shareWeek: "चित्र के रूप में कॉपी करें",
+        shareCopied: "कॉपी हो गया",
+        shareTitle: "Claude Code के साथ मेरा सप्ताह",
+        turnsToCompact: "ऑटो-कॉम्पैक्ट तक लगभग %d टर्न",
+        autoCompactAt: "ऑटो-कॉम्पैक्ट %@ पर",
+        flowTokens: "टोकन", flowCost: "लागत", flowRead: "कैश से पढ़ा", flowNew: "नया", flowOutput: "आउटपुट",
+        archiveToggle: "कॉम्पैक्ट से पहले बातचीत सहेजें",
+        archiveRedact: "सहेजी गई प्रतियों में API कुंजियाँ और टोकन छिपाएँ",
+        archiveUsage: "सहेजे गए कॉम्पैक्ट: %d · %@",
+        archiveReveal: "Finder में दिखाएँ",
+        archiveTrash: "ट्रैश में ले जाएँ",
+        archiveOlder: "%d दिन से पुराने",
+        archiveAll: "सब कुछ",
+        archiveAsk: "हर कॉम्पैक्ट से पहले CacheCue पूरी बातचीत इस Mac पर सहेज सकता है, ताकि सारांश से छूटे विवरण बाद में मिल सकें। कुछ भी कहीं नहीं भेजा जाता।",
+        archiveTurnOn: "चालू करें",
+        ledgerLimitWent: "प्रोजेक्ट के अनुसार 5 घंटे का उपयोग",
+        notifyBurnTitle: "साप्ताहिक सीमा: पिछले एक घंटे में %d%% उपयोग",
+        notifyBurnBody: "मुख्यतः %@।",
+        agentsThisTurn: "इस टर्न में शुरू हुए सब-एजेंट: %d",
+        ledgerSurprises: "कैश बिना कारण %d बार टूटा · %@ टोकन दोबारा लिखे गए",
+        copyReport: "रिपोर्ट कॉपी करें",
+        ledgerVersionGrowth: "%@ से हर टर्न %@ गुना अधिक संदर्भ जोड़ता है")
 
     static let ar = Strings(
         fiveHourTitle: "حد 5 ساعات", sevenDayTitle: "حد 7 أيام", used: "المستخدم", noReading: "لا توجد قراءة بعد",
@@ -3568,5 +4108,31 @@ extension Strings {
         compactInstructions: "عند الضغط، اطلب من الملخص أن يحتفظ بـ",
         compactInstructionsNote: "يُرسل مع عمليات الضغط التي يشغّلها CacheCue عنك. اتركه فارغًا لاستخدام ملخص Claude Code نفسه.",
         adviceNearCompactDetail: "بقي نحو %@ توكن على الضغط التلقائي. سيختار وقته بنفسه، وربما في منتصف المهمة.",
-        claudeCodeSummarizes: "يلخّص Claude Code هذه الجلسة بنفسه عندما تصبح خاملة، ويستخدم الملخص حين يبرد الكاش. لتختار هنا، اضبط \"idleCompaction\": false في إعدادات Claude Code.")
+        claudeCodeSummarizes: "يلخّص Claude Code هذه الجلسة بنفسه عندما تصبح خاملة، ويستخدم الملخص حين يبرد الكاش. لتختار هنا، اضبط \"idleCompaction\": false في إعدادات Claude Code.",
+        limitReadAgo: "قراءة منذ %@",
+        ledgerElsewhere: "نحو %d%% من استخدام حد الخمس ساعات هذا الأسبوع كان خارج هذه الجلسات (Duet، الويب، أجهزة أخرى)",
+        noAnswer: "لا رد من هذه الجلسة: ربما هي نائمة. أرسل لها رسالة لإيقاظها.",
+        keepLargeWarm: "إبقاء الجلسات الأكبر من %@ دافئة",
+        shareWeek: "نسخ كصورة",
+        shareCopied: "تم النسخ",
+        shareTitle: "أسبوعي مع Claude Code",
+        turnsToCompact: "الأدوار المتبقية حتى الضغط التلقائي: نحو %d",
+        autoCompactAt: "الضغط التلقائي عند %@",
+        flowTokens: "الرموز", flowCost: "التكلفة", flowRead: "من الكاش", flowNew: "جديد", flowOutput: "المخرجات",
+        archiveToggle: "حفظ المحادثات قبل الضغط",
+        archiveRedact: "إخفاء مفاتيح API والرموز في النسخ",
+        archiveUsage: "عمليات الضغط المحفوظة: %d · %@",
+        archiveReveal: "إظهار في Finder",
+        archiveTrash: "نقل إلى سلة المهملات",
+        archiveOlder: "أقدم من %d يومًا",
+        archiveAll: "الكل",
+        archiveAsk: "قبل كل ضغط، يستطيع CacheCue حفظ المحادثة كاملة على هذا الـ Mac، لتبقى التفاصيل التي يُسقطها الملخص في المتناول. لا يُرسَل شيء إلى أي مكان.",
+        archiveTurnOn: "تشغيل",
+        ledgerLimitWent: "استخدام 5 ساعات حسب المشروع",
+        notifyBurnTitle: "الحد الأسبوعي: استُخدم %d%% في الساعة الأخيرة",
+        notifyBurnBody: "معظمه من %@.",
+        agentsThisTurn: "الوكلاء الفرعيون الذين بدأوا في هذا الدور: %d",
+        ledgerSurprises: "تعطّل الكاش دون سبب: %d · أُعيدت كتابة %@ توكن",
+        copyReport: "نسخ التقرير",
+        ledgerVersionGrowth: "منذ %@ يضيف كل دور سياقًا أكثر بـ %@ مرة")
 }
