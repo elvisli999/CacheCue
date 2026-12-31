@@ -1221,6 +1221,7 @@ enum Page: Equatable {
     case lesson(String)
     case about
     case settings
+    case memory
 }
 
 /// What the app is, which version, and where its maker and its source are. The links leave
@@ -1335,11 +1336,9 @@ struct PopoverView: View {
     /// How many tickets have a reply from support not opened yet; mirrors `support.unread`.
     var unreadReplies = 0
 
-    /// What has been kept of conversations before compaction, and what the person may do about it.
-    var archive = Archive.Usage()
-    var syncArchive: () -> Void = {}
-    var trashArchive: (Int?) -> Void = { _ in }
-    var revealArchive: () -> Void = {}
+    /// What has been kept of conversations before compaction, the notes taken from them, and
+    /// what the person may do about both.
+    @ObservedObject var memory: MemoryModel
     /// The off-screen render of keeping conversations: the one-time offer, and the settings with it on.
     var previewsArchive = false
     /// The off-screen render of the first page with conversations already kept.
@@ -1375,7 +1374,7 @@ struct PopoverView: View {
     @AppStorage(Preferences.warmLargeTokensKey) private var warmLargeSize = Preferences.defaultWarmLargeSize
     @AppStorage(Preferences.compactInstructionsKey) private var compactInstructions = Preferences.defaultCompactInstructions
     @AppStorage(Preferences.archiveKey) private var archives = false
-    @AppStorage(Preferences.archiveRedactKey) private var archiveRedacts = true
+    @AppStorage(Preferences.notesKey) private var takesNotes = false
     @AppStorage(Preferences.archiveAskedKey) private var archiveAsked = false
     @AppStorage(Preferences.archiveLargeToldKey) private var archiveLargeTold = false
     /// macOS refused the notifications an alert needs.
@@ -1415,41 +1414,22 @@ struct PopoverView: View {
     private func setArchive(_ isOn: Bool) {
         archives = isOn
         archiveAsked = true
-        syncArchive()
+        memory.sync()
     }
 
-    /// Everything kept is a lot to move on one click: asked once more, with how much it is.
-    private func confirmTrashingAll() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "\(strings.archiveTrash): \(strings.archiveAll)"
-        alert.informativeText = String(format: strings.archiveUsage, archive.compactions, Archive.sizeText(archive.bytes))
-        alert.addButton(withTitle: strings.archiveTrash)
-        alert.addButton(withTitle: strings.cancel)
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn { trashArchive(nil) }
-    }
+    private var archive: Archive.Usage { memory.archive }
 
-    /// The choices for moving what was kept to the Trash: by age, then everything.
-    private var archiveTrashMenu: some View {
-        Menu {
-            ForEach(Archive.ages, id: \.self) { days in
-                Button(String(format: strings.archiveOlder, days)) { trashArchive(days) }
-            }
-            Button(strings.archiveAll, action: confirmTrashingAll)
-        } label: {
-            Text(strings.archiveTrash).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
+    /// What went wrong the last time a session was compacted, today: said until one goes well.
+    private var keepingFailed: (text: String, tint: Color)? {
+        let since = Date().timeIntervalSince1970 - 86400
+        if archives, summary.every.contains(where: { ($0.archiveFailed?.at ?? 0) > since }) {
+            return (strings.archiveFailed, .tone(.crit))
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-    }
-
-    private var archiveUsageLine: some View {
-        Text(String(format: strings.archiveUsage, archive.compactions, Archive.sizeText(archive.bytes)))
-            .font(.rounded(10)).monospacedDigit()
-            .foregroundColor(archive.isLarge ? .tone(.warn) : .secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
+        if archives, takesNotes, summary.every.contains(where: { ($0.notesFailed?.at ?? 0) > since }) {
+            return (strings.notesFailed, .tone(.warn))
+        }
+        if memory.backupError != nil { return (strings.backupFailed, .tone(.crit)) }
+        return nil
     }
 
     private var hasAnsweredSession: Bool { (summary.current?.contextTokens ?? 0) > 0 }
@@ -1476,10 +1456,7 @@ struct PopoverView: View {
                 if isPreview {
                     dashboard
                 } else {
-                    // Taller than the screen allows, the cards scroll and the footer stays put.
-                    ScrollView { dashboard }
-                        .frame(maxHeight: Self.dashboardLimit)
-                        .fixedSize(horizontal: false, vertical: true)
+                    scrolling { dashboard }
                 }
                 Divider()
                 footer
@@ -1503,13 +1480,25 @@ struct PopoverView: View {
                     },
                     unreadReplies: unreadReplies)
             case .settings:
-                settings
+                if isPreview { settings } else { scrolling { settings } }
+            case .memory:
+                let list = MemoryPage(
+                    memory: memory, strings: strings, language: language,
+                    openProjects: summary.every.compactMap(\.cwd), isPreview: isPreview)
+                if isPreview { list } else { scrolling { list } }
             }
             }
         }
         .frame(width: 320)
         .tint(.brandAccent)
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    /// A page that scrolls once it is taller than the screen allows; the footer stays put.
+    private func scrolling<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView(content: content)
+            .frame(maxHeight: Self.dashboardLimit)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// What the screen leaves for the cards, under the menu bar and above the footer.
@@ -1540,9 +1529,9 @@ struct PopoverView: View {
                 // Nothing kept is ever removed for the person: past this size they are told, once.
                 Card {
                     HStack(spacing: 8) {
-                        archiveUsageLine
+                        ArchiveUsageLine(archive: archive, strings: strings)
                         Spacer(minLength: 4)
-                        archiveTrashMenu
+                        ArchiveTrashMenu(memory: memory, strings: strings)
                         HideButton(strings: strings) { archiveLargeTold = true }
                     }
                 }
@@ -1570,7 +1559,16 @@ struct PopoverView: View {
             }
             if previewsMemory || (archives && !showsArchiveOffer && archive.compactions > 0) {
                 MemoryCard(
-                    archive: archive, strings: strings, language: language, reveal: revealArchive)
+                    archive: archive, strings: strings, language: language, reveal: memory.reveal)
+            }
+            if let keepingFailed {
+                Card {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Glyph(symbol: "exclamationmark.triangle.fill", size: 10)
+                        Text(keepingFailed.text).font(.rounded(11, .semibold)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundColor(keepingFailed.tint)
+                }
             }
             limits
             if !summary.others.isEmpty {
@@ -1708,13 +1706,14 @@ struct PopoverView: View {
                     .accessibilityLabel(strings.supportNewReply)
                 }
             } else {
-                Text(shown == .about ? strings.about : shown == .settings ? strings.settings : strings.guideTitle)
+                Text(shown == .about ? strings.about : shown == .settings ? strings.settings
+                    : shown == .memory ? strings.settingsMemory : strings.guideTitle)
                     .font(.system(.headline, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button {
                     // From a lesson back to the list; from the list, About or the settings, back to the figures.
-                    page = isLesson ? .guide : .dashboard
+                    page = isLesson ? .guide : shown == .memory ? .settings : .dashboard
                 } label: {
                     HStack(spacing: 3) {
                         Glyph(symbol: "chevron.backward", weight: .bold)
@@ -1723,8 +1722,8 @@ struct PopoverView: View {
                     .foregroundColor(.secondaryText)
                 }
                 .buttonStyle(.plain)
-                // Esc goes back a page.
-                .keyboardShortcut(.cancelAction)
+                // Esc goes back a page, but not from the notes: an input method cancels with it there.
+                .keyboardShortcut(shown == .memory ? nil : .cancelAction)
             }
         }
         .padding(.horizontal, 16)
@@ -1887,25 +1886,11 @@ struct PopoverView: View {
                     Text(strings.compactInstructionsNote).font(.rounded(10)).foregroundColor(.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                footerSwitch(
-                    strings.archiveToggle, isOn: Binding(get: { archives || previewsArchive }, set: { setArchive($0) }))
-                if archives || previewsArchive {
-                    footerSwitch(
-                        strings.archiveRedact,
-                        isOn: Binding(get: { archiveRedacts }, set: { archiveRedacts = $0; syncArchive() }))
-                }
-                // What was kept stays reachable after keeping is turned off.
-                if archives || previewsArchive || archive.compactions > 0 {
-                    HStack(spacing: 10) {
-                        archiveUsageLine
-                        Spacer(minLength: 0)
-                        if !isPreview {
-                            Button(strings.archiveReveal, action: revealArchive)
-                                .buttonStyle(.plain).font(.rounded(10, .semibold)).foregroundColor(.secondaryText)
-                            archiveTrashMenu
-                        }
-                    }
-                }
+            }
+            settingsGroup(strings.settingsMemory) {
+                MemorySettings(
+                    memory: memory, strings: strings, language: language, archives: archives || previewsArchive, setArchives: setArchive,
+                    manage: { page = .memory }, isPreview: isPreview)
             }
             settingsGroup(strings.settingsNotifications) {
                 HStack(spacing: 8) {

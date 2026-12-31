@@ -6,7 +6,6 @@ import {
   ARCHIVE_DIR,
   INDEX_FILE,
   SETTINGS_FILE,
-  fingerprint,
   firstLine,
   indexText,
   pointerText,
@@ -16,14 +15,20 @@ import {
   inParts,
   markdownLines,
   partName,
+  placesOf,
+  readCopy,
   toRows,
+  wellFormed,
   withPointer,
 } from './archive'
-import type { Entry } from './archive'
+import type { Entry, Ref } from './archive'
+import { MEMORY_DIR, askText, givenText, memoryFolder, notesText, readAnswer, readNotes, summaryText, withLearned } from './memory'
+import type { Note as MemoryNote } from './memory'
 
 // The plugin draws nothing: it only leaves each session's figures, and what the session is
 // doing, where the CacheCue menu bar app reads them. Where the person turned that on in the
-// app, it also keeps the conversation a compaction is about to summarize (`archive.ts`).
+// app, it also keeps the conversation a compaction is about to summarize (`archive.ts`), and
+// a short list of notes for the project's next sessions (`memory.ts`).
 const HOUR_MS = 60 * 60 * 1000
 const FIVE_MINUTES_MS = 5 * 60 * 1000
 // The windows only a subscription is told; a gateway's spend limit is kept too.
@@ -33,7 +38,7 @@ const LIMIT_KINDS = [...PLAN_WINDOWS, 'spend_limit']
 const WAITING_ON = ['permission_prompt', 'idle_prompt', 'agent_needs_input', 'elicitation_dialog']
 // This plugin's version, as in plugin.json: said in each note, so the menu bar app can tell a
 // session still running an older copy.
-const PLUGIN_VERSION = '0.12.2'
+const PLUGIN_VERSION = '0.13.0'
 // Where the menu bar app looks; the terminal's status line command writes here too.
 const SNAPSHOT_DIR = 'Library/Caches/CacheCue'
 // How often the mod looks for something the menu bar app asked of this session.
@@ -57,6 +62,13 @@ const IDLE_COMPACT_SINCE_APPS = [2, 1, 314]
 const IDLE_COMPACT_MIN_TOKENS = 200_000
 // A summary told more than this is being told too much.
 const INSTRUCTIONS_MAX = 600
+
+// Picks the notes out of a summary: a small job, on the smallest model.
+const NOTES_MODEL = 'haiku'
+const NOTES_TOKENS = 3_000
+const NOTES_TIMEOUT_MS = 90_000
+// When a session is given the notes: as it starts afresh, and once a summary took their place.
+const GIVEN_AT = ['startup', 'clear', 'compact']
 
 type SessionActivity = 'running' | 'idle' | 'waiting'
 
@@ -212,6 +224,8 @@ type Note = {
   warmFailed: { at: number; request: string; reason: string } | null
   /** Claude Code's own idle compaction will take this session above this many tokens. */
   idleCompactMin: number | null
+  archiveFailed: number | null
+  notesFailed: { at: number; reason: string } | null
   /** When the session came to be doing this, where the note only repeats it; null for now. */
   since: number | null
 }
@@ -239,6 +253,8 @@ async function writeNote($: EngineInterface, note: Note): Promise<number | null>
       ...(note.failed === null ? {} : { compact_failed: note.failed }),
       ...(note.warm === null ? {} : { warm: note.warm }),
       ...(note.warmFailed === null ? {} : { warm_failed: note.warmFailed }),
+      ...(note.archiveFailed === null ? {} : { archive_failed: { at: note.archiveFailed } }),
+      ...(note.notesFailed === null ? {} : { notes_failed: note.notesFailed }),
       ...(note.idleCompactMin === null ? {} : { idle_compact: { min_tokens: note.idleCompactMin } }),
     }
     await $.fs.write(`${home}/${SNAPSHOT_DIR}/${id}.state.json`, JSON.stringify(file))
@@ -370,6 +386,9 @@ type Live = {
   carrying: string | null
   /** What was kept before a compaction the app asked for, while that compaction runs. */
   prekept: Archived | null
+  /** When a conversation could last not be kept, epoch seconds; null once one was again. */
+  archiveFailed: number | null
+  notesFailed: { at: number; reason: string } | null
   lastRequest: string | null
   isWatching: boolean
   /** When the note last gave the state, epoch seconds; null before the first note. */
@@ -389,6 +408,8 @@ async function say($: EngineInterface, live: Live, state: SessionActivity, since
     failed: live.failed,
     warm: live.warm,
     warmFailed: live.warmFailed,
+    archiveFailed: live.archiveFailed,
+    notesFailed: live.notesFailed,
     idleCompactMin: live.idleCompactMin,
     since,
   })
@@ -432,23 +453,23 @@ async function noteCompaction(
 }
 
 // What a compaction's conversation was kept as.
-type Archived = { md: string; dir: string; hash: string; isWhole: boolean }
+type Archived = { md: string; dir: string; isWhole: boolean }
 
 // The most messages `$.session.messages()` hands over: at that many, older ones may be missing.
 const MESSAGES_MOST = 4096
 
 // What the person said in the menu bar app about keeping conversations: null unless they
 // turned it on. Asked before the conversation is so much as read.
-async function keeping($: EngineInterface): Promise<{ home: string; isMasking: boolean } | null> {
+async function keeping($: EngineInterface): Promise<{ home: string; isMasking: boolean; isLearning: boolean } | null> {
   const home = await $.env.get('HOME')
   const told = `${home}/${ARCHIVE_DIR}/${SETTINGS_FILE}`
   // No such file, nothing kept: the menu bar app writes it when the person says so.
   if (home === undefined || !(await $.fs.exists(told))) {
     return null
   }
-  const { isOn, isMasking } = readSettings(await $.fs.read(told))
+  const { isOn, isMasking, isLearning } = readSettings(await $.fs.read(told))
 
-  return isOn ? { home, isMasking } : null
+  return isOn ? { home, isMasking, isLearning } : null
 }
 
 async function archiveEntries($: EngineInterface, dir: string): Promise<Entry[]> {
@@ -457,40 +478,64 @@ async function archiveEntries($: EngineInterface, dir: string): Promise<Entry[]>
   return (await $.fs.exists(path)) ? readEntries(await $.fs.read(path)) : []
 }
 
-// A summary computed ahead of time keeps the conversation as it stood then; the compaction
-// that follows keeps it again with whatever was said since. Where the newer copy begins with
-// every line of the older one, it is written over the older one's files, so the text is on
-// the Mac once and the line the summary already carries still leads to it. Only then: a copy
-// that differs in any line, is in parts, or cannot be read, stays, and the new one sits beside
-// it. Answers the older copy's line of the index, or null. (Nothing is removed: `$.fs.remove`
-// is missing from the Claude Code versions this plugin still loads in.)
-async function earlierCopy($: EngineInterface, dir: string, entries: Entry[], trigger: string, body: string): Promise<Entry | null> {
-  const last = entries.at(-1)
-  // One already used by the compaction it was made for is that compaction's copy, and stays.
-  if (trigger === 'precompute' || last === undefined || last.trigger !== 'precompute' || last.parts !== undefined || last.then !== undefined) {
-    return null
-  }
+// One copy as it stands on the disk, its parts in order, or null where it cannot be read
+// (compressed since, moved to the Trash, damaged): what was in it is then written again.
+async function copyAt($: EngineInterface, dir: string, stem: string, parts: number): Promise<(string | Ref)[] | null> {
   try {
-    const path = `${dir}/${last.jsonl}`
-    if (!(await $.fs.exists(path))) {
-      return null
+    const texts: string[] = []
+    for (let part = 1; part <= parts; part += 1) {
+      const path = `${dir}/${partName(stem, part, 'jsonl')}`
+      // The word-for-word copy may be in fewer parts than the readable one.
+      if (part > 1 && !(await $.fs.exists(path))) {
+        break
+      }
+      texts.push(await $.fs.read(path))
     }
-    const text = await $.fs.read(path)
-    // Past its first line, which says what the file is.
-    const older = text.slice(text.indexOf('\n') + 1).replace(/\n$/, '')
 
-    return older !== '' && body.startsWith(older) ? last : null
+    return readCopy(texts)
   } catch {
     return null
   }
 }
 
+const stemOf = (entry: Entry): string => entry.jsonl.replace(/\.jsonl$/, '')
+
+// The last copy and those it points to, by name: what a new copy need not write again.
+async function copiesBefore($: EngineInterface, dir: string, entries: Entry[]): Promise<Map<string, (string | Ref)[]>> {
+  const copies = new Map<string, (string | Ref)[]>()
+  const last = entries.at(-1)
+  const kept = last === undefined ? null : await copyAt($, dir, stemOf(last), last.parts ?? 1)
+  if (last === undefined || kept === null) {
+    return copies
+  }
+  copies.set(stemOf(last), kept)
+  for (const stem of new Set(kept.flatMap(line => (typeof line === 'string' ? [] : [line.ref])))) {
+    const entry = entries.find(found => stemOf(found) === stem)
+    const older = entry === undefined ? null : await copyAt($, dir, stem, entry.parts ?? 1)
+    if (older !== null) {
+      copies.set(stem, older)
+    }
+  }
+
+  return copies
+}
+
+// Writes a file and reads it back: one that does not hold what was written was not kept.
+async function writeChecked($: EngineInterface, path: string, text: string): Promise<void> {
+  await $.fs.write(path, text)
+  if ((await $.fs.read(path)) !== text) {
+    throw new Error(`not on the disk as written: ${path}`)
+  }
+}
+
 // Keeps the conversation a compaction is about to summarize: every message and every tool
-// call, as the model read them. Answers where it was kept, or null where the person has not
-// turned keeping on in the menu bar app, or it could not be written. It never fails the
-// compaction it runs before.
+// call, as the model read them. What the session's last copy already holds, letter for
+// letter, is pointed to and not written again; no copy is ever written over. Answers where it
+// was kept, or null where the person has not turned keeping on in the menu bar app, or it
+// could not be written, which the note then says. It never fails the compaction it runs before.
 async function archive(
   $: EngineInterface,
+  live: Live,
   messages: readonly SessionMessage[],
   trigger: string,
   isWhole = true,
@@ -498,6 +543,8 @@ async function archive(
   try {
     const told = await keeping($)
     if (told === null || messages.length === 0) {
+      live.archiveFailed = null
+
       return null
     }
     const { home, isMasking } = told
@@ -507,78 +554,139 @@ async function archive(
     const tally = { masked: 0 }
     const rows = toRows(messages, isMasking, tally)
     const lines = rows.map(row => JSON.stringify(row))
-    const hash = fingerprint(lines.join('\n'))
     const entries = await archiveEntries($, dir)
-    // An ahead-of-time compaction and the one that follows it are handed the same conversation.
-    const same = entries.find(entry => entry.hash === hash)
-    if (same !== undefined) {
-      // The compaction a copy was made ahead of has come: that copy is spoken for.
-      if (same.trigger === 'precompute' && trigger !== 'precompute' && same.then === undefined) {
-        same.then = trigger
+    const copies = await copiesBefore($, dir, entries)
+    // An ahead-of-time compaction and the one that follows it may be handed the same conversation.
+    const last = entries.at(-1)
+    if (last !== undefined && isSame(lines, copies.get(stemOf(last)), copies)) {
+      if (last.trigger === 'precompute' && trigger !== 'precompute' && last.then === undefined) {
+        last.then = trigger
         await $.fs.write(`${dir}/${INDEX_FILE}`, indexText(id, cwd, entries))
       }
+      live.archiveFailed = null
 
-      return { md: `${dir}/${same.md}`, dir, hash, isWhole }
+      return { md: `${dir}/${last.md}`, dir, isWhole }
     }
+    const refs = placesOf(lines, copies)
     const { base } = await $.session.version()
-    const earlier = await earlierCopy($, dir, entries, trigger, lines.join('\n'))
     // Example: `2026-12-26T14-32-05Z-manual`. A name already taken (two compactions in one
     // second) moves on a second, so that neither copy is written over the other.
     let moment = await $.clock.now()
-    let at = earlier?.at ?? ''
-    let stem = earlier?.md.replace(/\.md$/, '') ?? ''
-    while (earlier === null) {
+    let at = ''
+    let stem = ''
+    for (;;) {
       at = `${new Date(moment).toISOString().slice(0, 19)}Z`
       stem = `${at.replace(/:/g, '-')}-${trigger}`
-      const name = `${stem}.md`
-      if (!entries.some(entry => entry.md === name) && !(await $.fs.exists(`${dir}/${name}`))) {
+      if (!entries.some(entry => entry.md === `${stem}.md`) && !(await $.fs.exists(`${dir}/${stem}.md`)) && !(await $.fs.exists(`${dir}/${stem}.jsonl`))) {
         break
       }
       moment += 1000
     }
     const heading = { id, cwd, at, trigger, version: base ?? '', masked: tally.masked, ...(isWhole ? {} : { isCut: true }) }
     // One file holds 4 MiB at most: a longer conversation is kept as several, in order.
-    const word = inParts([firstLine(heading, rows.length), ...lines])
-    const readable = inParts(markdownLines(rows, heading))
+    const word = inParts([firstLine(heading, rows.length), ...lines.map((line, index) => (refs[index] == null ? line : JSON.stringify(refs[index])))])
+    const readable = inParts(markdownLines(rows, heading, refs).map(wellFormed))
     for (const [index, text] of word.entries()) {
-      await $.fs.write(`${dir}/${partName(stem, index + 1, 'jsonl')}`, `${text}\n`)
+      await writeChecked($, `${dir}/${partName(stem, index + 1, 'jsonl')}`, `${text}\n`)
     }
     for (const [index, text] of readable.entries()) {
       const others = readable.map((_, part) => partName(stem, part + 1, 'md')).join(', ')
       const note = readable.length > 1 ? `> Part ${index + 1} of ${readable.length} of one conversation, in order: ${others}\n\n` : ''
-      await $.fs.write(`${dir}/${partName(stem, index + 1, 'md')}`, note + text)
+      await writeChecked($, `${dir}/${partName(stem, index + 1, 'md')}`, note + text)
     }
     const parts = Math.max(word.length, readable.length)
+    const uses = [...new Set(refs.flatMap(ref => (ref === null ? [] : [ref.ref])))]
     // Read again: another compaction may have added its line while these files were written.
-    // The line of a copy written over is replaced: its files now hold this conversation.
-    const listed = (await archiveEntries($, dir)).filter(entry => entry.md !== `${stem}.md`)
+    const listed = await archiveEntries($, dir)
     listed.push({
       at,
-      // The files keep the name they were given; what was kept in them last is said beside it.
-      trigger: earlier?.trigger ?? trigger,
-      ...(earlier === null ? {} : { then: trigger }),
+      trigger,
       messages: rows.length,
       masked: tally.masked,
       md: `${stem}.md`,
       jsonl: `${stem}.jsonl`,
       ...(parts > 1 ? { parts } : {}),
-      hash,
+      ...(uses.length === 0 ? {} : { uses }),
     })
     await $.fs.write(`${dir}/${INDEX_FILE}`, indexText(id, cwd, listed))
+    live.archiveFailed = null
 
-    return { md: `${dir}/${stem}.md`, dir, hash, isWhole }
+    return { md: `${dir}/${stem}.md`, dir, isWhole }
   } catch (error) {
     $.ui.log(`cachecue: conversation not kept: ${String(error)}`, { to: 'debug' })
+    live.archiveFailed = Math.round((await $.clock.now()) / 1000)
 
     return null
   }
+}
+
+// Whether a copy, followed to where its messages are, is this very conversation.
+function isSame(lines: readonly string[], kept: (string | Ref)[] | undefined, copies: ReadonlyMap<string, (string | Ref)[]>): boolean {
+  return (
+    kept !== undefined &&
+    kept.length === lines.length &&
+    kept.every((line, index) => (typeof line === 'string' ? line : copies.get(line.ref)?.[line.n - 1]) === lines[index])
+  )
+}
+
+// The newest whole version of a project's notes. A version cut short is passed over for the one before.
+async function newestNotes($: EngineInterface, folder: string): Promise<MemoryNote[]> {
+  if (!(await $.fs.exists(folder))) {
+    return []
+  }
+  const names = (await $.fs.list(folder)).map(entry => entry.name).filter(name => name.endsWith('.json'))
+  for (const name of names.sort().reverse()) {
+    const notes = readNotes(await $.fs.read(`${folder}/${name}`).catch(() => ''))
+    if (notes !== null) {
+      return notes
+    }
+  }
+
+  return []
+}
+
+// Picks what a later session should know out of the summary that just took the conversation's
+// place, where the person turned that on: one small request through Claude Code, off to the
+// side of the session. The summary goes where the session itself goes and nowhere else.
+async function learn($: EngineInterface, live: Live, messages: readonly SessionMessage[], source: string): Promise<void> {
+  try {
+    const told = await keeping($)
+    const summary = summaryText(messages)
+    if (told === null || !told.isLearning || summary === '') {
+      return
+    }
+    const cwd = (await $.session.root()) ?? ''
+    const folder = `${told.home}/${MEMORY_DIR}/${memoryFolder(cwd)}`
+    const reply = await $.model.complete({
+      model: NOTES_MODEL,
+      prompt: askText(summary, await newestNotes($, folder)),
+      maxTokens: NOTES_TOKENS,
+      timeoutMs: NOTES_TIMEOUT_MS,
+    })
+    const learned = reply.isAnswered ? readAnswer(reply.text) : null
+    if (learned === null) {
+      throw new Error(reply.isAnswered ? 'unreadable' : reply.reason)
+    }
+    // Read again: another session of the project, or the person, may have changed the list meanwhile.
+    const at = new Date(await $.clock.now()).toISOString()
+    const notes = withLearned(await newestNotes($, folder), learned, at, source)
+    if (notes !== null) {
+      const name = `${at.replace(/[:.]/g, '-')}-${(await $.session.id()).slice(0, 8)}.json`
+      await writeChecked($, `${folder}/${name}`, notesText(cwd, at, notes))
+    }
+    live.notesFailed = null
+  } catch (error) {
+    $.ui.log(`cachecue: notes not taken: ${String(error)}`, { to: 'debug' })
+    live.notesFailed = { at: Math.round((await $.clock.now()) / 1000), reason: error instanceof Error ? error.message.slice(0, 80) : 'unknown' }
+  }
+  await say($, live, live.activity, live.saidAt)
 }
 
 // Adds a compaction's two sizes to its line of the index, once they are known.
 async function noteSizes($: EngineInterface, kept: Archived, before: number | undefined, after: number | undefined): Promise<void> {
   try {
     const entries = await archiveEntries($, kept.dir)
-    const entry = entries.find(found => found.hash === kept.hash)
+    const entry = entries.find(found => `${kept.dir}/${found.md}` === kept.md)
     if (entry === undefined || (before === undefined && after === undefined)) {
       return
     }
@@ -596,7 +704,7 @@ async function noteSizes($: EngineInterface, kept: Archived, before: number | un
 
 // The main conversation as it stands, kept before a compaction the mod itself starts.
 // Where keeping is off the conversation is not read at all.
-async function keepBefore($: EngineInterface): Promise<Archived | null> {
+async function keepBefore($: EngineInterface, live: Live): Promise<Archived | null> {
   try {
     if ((await keeping($)) === null) {
       return null
@@ -606,7 +714,7 @@ async function keepBefore($: EngineInterface): Promise<Archived | null> {
       return null
     }
 
-    return await archive($, messages, 'plugin', messages.length < MESSAGES_MOST)
+    return await archive($, live, messages, 'plugin', messages.length < MESSAGES_MOST)
   } catch {
     return null
   }
@@ -621,7 +729,7 @@ async function compactFor($: EngineInterface, live: Live, request: string, instr
     let direct: Awaited<ReturnType<typeof $.session.compact>> | null = null
     // The mod's own call does not come through its own hook: what the hook would keep is
     // kept here. Run as a command instead, the hook finds the same conversation already kept.
-    const kept = await keepBefore($)
+    const kept = await keepBefore($, live)
     live.prekept = kept
     try {
       direct = await $.session.compact(instructions === undefined ? undefined : { instructions })
@@ -634,6 +742,7 @@ async function compactFor($: EngineInterface, live: Live, request: string, instr
         await noteSizes($, kept, direct.tokensBefore, direct.tokensAfter)
         // Goes to the model with the next turn, as a reminder under the plugin's name.
         await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: pointerText(kept.md) }] } })
+        void learn($, live, direct.messages ?? [], kept.md)
       }
     }
   } catch (error) {
@@ -723,6 +832,8 @@ export const register: Register = on => {
     compactAt: null,
     carrying: null,
     prekept: null,
+    archiveFailed: null,
+    notesFailed: null,
     lastRequest: null,
     isWatching: false,
     saidAt: null,
@@ -851,7 +962,7 @@ export const register: Register = on => {
     // A compaction the app asked for, run as a command, comes through here with the
     // conversation already kept: a whole copy is not made twice.
     const before = live.carrying === null ? null : live.prekept
-    const kept = !isMain ? null : before !== null && before.isWhole ? before : await archive($, e.messages, e.trigger)
+    const kept = !isMain ? null : before !== null && before.isWhole ? before : await archive($, live, e.messages, e.trigger)
     const result = await next(e)
     if (!isMain || result.skip !== undefined) {
       return result
@@ -861,12 +972,43 @@ export const register: Register = on => {
       await noteCompaction($, live, e.trigger, result.tokensBefore, result.tokensAfter)
     }
     if (kept === null) {
+      // A conversation that could not be kept is said, not passed over.
+      if (live.archiveFailed !== null) {
+        await say($, live, live.activity, live.saidAt)
+      }
+
       return result
+    }
+    if (e.trigger !== 'precompute') {
+      void learn($, live, result.messages ?? [], kept.md)
     }
     await noteSizes($, kept, result.tokensBefore, result.tokensAfter)
     try {
       return { ...result, messages: withPointer(result.messages, kept.md) }
     } catch {
+      return result
+    }
+  }).catch((_, e, next) => next(e))
+
+  // A session starting afresh is given the project's notes, as text beside its first message;
+  // one resumed has them already. Where that is off, nothing is read.
+  on('classic.SessionStart', async ($, e, next) => {
+    const result = await next(e)
+    if (!GIVEN_AT.includes(e.source)) {
+      return result
+    }
+    try {
+      const told = await keeping($)
+      if (told === null || !told.isLearning) {
+        return result
+      }
+      const folder = `${told.home}/${MEMORY_DIR}/${memoryFolder((await $.session.root()) ?? '')}`
+      const given = givenText(await newestNotes($, folder), folder)
+
+      return given === null ? result : { ...result, additionalContext: [...(result.additionalContext ?? []), given] }
+    } catch (error) {
+      $.ui.log(`cachecue: notes not given: ${String(error)}`, { to: 'debug' })
+
       return result
     }
   }).catch((_, e, next) => next(e))

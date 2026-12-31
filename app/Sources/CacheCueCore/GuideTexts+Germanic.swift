@@ -89,6 +89,18 @@ extension Guide {
                 "Auf jeder Sitzungskarte wählst du, was kurz vor dem Kaltwerden des Caches passiert: nichts; Warmhalten, dabei liest CacheCue den Cache etwa 3 Minuten vor Ablauf mit einer einzeiligen Anfrage erneut, höchstens 3-mal hintereinander, ohne dem Gespräch etwas hinzuzufügen; oder Komprimieren, dabei führt CacheCue /compact für dich aus, sobald die Sitzung ruht und noch etwa 5 Minuten Cache bleiben, was Details verwirft und sich nicht rückgängig machen lässt. Beides kostet ein wenig, deshalb ist nichts davon an, bis du es wählst. Komprimiert Claude Code eine ruhende Terminalsitzung selbst, sagt die Karte das, und CacheCue hält sich heraus.",
             ],
             takeaway: "Kein Punkt, nichts zu tun. Ein Punkt heißt: Fenster öffnen und die Karte lesen."),
+        "keeping-details": Text(
+            title: "Wo die Details nach dem Komprimieren bleiben",
+            summary: "Die Zusammenfassung lässt sie weg. CacheCue kann sie behalten.",
+            points: [
+                "Ist „Unterhaltungen vor dem Komprimieren sichern“ in den Einstellungen an, sichert CacheCue zuerst den ganzen Text auf diesem Mac: jede Nachricht, jeden Werkzeugaufruf und dessen Ausgabe. Bilder und Claudes Gedankengang sind nicht dabei, und was wie ein Schlüssel aussieht, wird unkenntlich gemacht.",
+                "Eine Zeile nach der Zusammenfassung sagt Claude, wo die Datei liegt. Bitte darum, in der gesicherten Unterhaltung nachzusehen, warum etwas so gemacht wurde, dann kann Claude suchen statt raten.",
+                "Jede Kopie enthält nur das Neue und nennt für den Rest die frühere Datei. Nach einer Woche werden Kopien als .gz komprimiert. Nichts verschwindet, solange du keine Aufbewahrungsdauer wählst.",
+                "„Notizen für neue Sitzungen machen“ geht einen Schritt weiter: Nach jedem Komprimieren holt eine kleine Anfrage an Haiku Entscheidungen, Vorlieben und Fallstricke heraus, und neue Sitzungen im selben Projekt beginnen damit.",
+                "Notizen können falsch sein oder veralten. Unter Einstellungen › Gedächtnis › Verwalten kannst du sie ändern, löschen oder ergänzen. Was du selbst geschrieben oder geändert hast, wird nie ersetzt.",
+                "Alles liegt nur auf diesem einen Mac. Fällt die Festplatte aus, ist es weg. Mach also ein Backup, zum Beispiel mit Time Machine. Mit „Backup nach“ in den Einstellungen liegt eine Kopie auch in iCloud Drive, Google Drive oder einem anderen Ordner.",
+            ],
+            takeaway: "Den ganzen Text sichern, die Notizen kurz halten: Dann lässt sich nachschlagen, was die Zusammenfassung weglässt."),
     ]
 
     static let nl: [String: Text] = [
@@ -179,6 +191,18 @@ extension Guide {
                 "Op elke sessiekaart kies je wat er gebeurt als de cache bijna koud wordt: niets; warm houden, waarbij CacheCue de cache zo'n 3 minuten voor het verlopen opnieuw leest met een verzoek van één regel, hoogstens 3 keer achter elkaar, zonder iets aan het gesprek toe te voegen; of compacten, waarbij CacheCue /compact voor je uitvoert zodra de sessie stilstaat en er nog ongeveer 5 minuten cache over zijn, wat details weggooit en niet ongedaan kan worden gemaakt. Beide kosten iets, dus geen van beide staat aan tot je het kiest. Compact Claude Code een stilstaande terminalsessie zelf, dan zegt de kaart dat en blijft CacheCue erbuiten.",
             ],
             takeaway: "Geen stip, niets te doen. Een stip betekent: open het venster en lees de kaart."),
+        "keeping-details": Text(
+            title: "Waar de details blijven na het compacten",
+            summary: "De samenvatting laat ze weg. CacheCue kan ze bewaren.",
+            points: [
+                "Staat ‘Gesprekken bewaren vóór het compacten’ aan in de instellingen, dan bewaart CacheCue eerst de volledige tekst op deze Mac: elk bericht, elke aanroep van een tool en de uitvoer ervan. Afbeeldingen en het denkwerk van Claude zitten er niet in, en wat op een sleutel lijkt wordt afgeschermd.",
+                "Eén regel na de samenvatting vertelt Claude waar het bestand staat. Vraag om in het bewaarde gesprek op te zoeken waarom iets zo gedaan is, dan kan Claude zoeken in plaats van gokken.",
+                "Elke kopie bevat alleen het nieuwe en noemt voor de rest het eerdere bestand. Na een week worden kopieën gecomprimeerd tot .gz. Er verdwijnt niets zolang je geen bewaartermijn kiest.",
+                "‘Notities maken voor nieuwe sessies’ gaat een stap verder: na elke compactie haalt één klein verzoek aan Haiku beslissingen, voorkeuren en valkuilen eruit, en nieuwe sessies in hetzelfde project beginnen daarmee.",
+                "Notities kunnen fout zijn of verouderen. Onder Instellingen › Geheugen › Beheren kun je ze wijzigen, verwijderen of toevoegen. Wat je zelf schreef of wijzigde wordt nooit vervangen.",
+                "Alles staat alleen op deze ene Mac. Gaat de schijf stuk, dan is het weg. Maak dus een reservekopie, bijvoorbeeld met Time Machine. Met ‘Reservekopie naar’ in de instellingen staat er ook een kopie in iCloud Drive, Google Drive of een andere map.",
+            ],
+            takeaway: "Bewaar de volledige tekst en houd de notities kort: wat de samenvatting weglaat, kun je dan nog opzoeken."),
     ]
 
     static let sv: [String: Text] = [
@@ -269,5 +293,17 @@ extension Guide {
                 "På varje sessionskort väljer du vad som händer när cachen snart blir kall: inget; håll varm, där CacheCue läser cachen igen med en enradig begäran ungefär 3 minuter innan den går ut, högst 3 gånger i rad, utan att något läggs till i konversationen; eller komprimera, där CacheCue kör /compact åt dig när sessionen är inaktiv och ungefär 5 minuter av cachen återstår, vilket tar bort detaljer och inte kan ångras. Båda kostar lite, så inget av dem är på förrän du väljer det. Där Claude Code själv komprimerar en inaktiv terminalsession säger kortet det, och CacheCue håller sig utanför.",
             ],
             takeaway: "Ingen prick, inget att göra. En prick betyder: öppna fönstret och läs kortet."),
+        "keeping-details": Text(
+            title: "Vart detaljerna tar vägen efter en komprimering",
+            summary: "Sammanfattningen släpper dem. CacheCue kan behålla dem.",
+            points: [
+                "Med ”Spara konversationer före komprimering” på i inställningarna sparar CacheCue först hela texten på den här datorn: varje meddelande, varje verktygsanrop och dess utdata. Bilder och Claudes tankegång följer inte med, och det som ser ut som en nyckel maskeras.",
+                "En rad efter sammanfattningen talar om för Claude var filen finns. Be Claude leta i den sparade konversationen efter varför något gjordes, så kan svaret sökas fram i stället för gissas.",
+                "Varje kopia har bara det nya och anger den tidigare filen för resten. Efter en vecka komprimeras kopiorna till .gz. Inget försvinner om du inte väljer hur länge de ska behållas.",
+                "”Anteckna för nya sessioner” går ett steg längre: efter varje komprimering plockar en liten förfrågan till Haiku ut beslut, önskemål och fallgropar, och nya sessioner i samma projekt börjar med dem.",
+                "Anteckningar kan vara fel eller bli gamla. Under Inställningar › Minne › Hantera kan du ändra, radera eller lägga till. De du själv skrivit eller ändrat ersätts aldrig.",
+                "Allt finns bara på den här enda datorn. Går disken sönder försvinner det också, så ha en säkerhetskopia, till exempel med Time Machine. ”Säkerhetskopiera till” i inställningarna kan också behålla en kopia i iCloud Drive, Google Drive eller en annan mapp.",
+            ],
+            takeaway: "Spara hela texten och håll anteckningarna korta: då går det att slå upp vad sammanfattningen släppte."),
     ]
 }

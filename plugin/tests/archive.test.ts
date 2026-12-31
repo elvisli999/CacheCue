@@ -1,7 +1,10 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, SessionMessage } from 'claude-code'
 
-import { PART_MAX, POINTER_MARK, inParts, maskSecrets, partName, projectFolder, utf8Bytes, withPointer } from '../hooks/archive'
+import { PART_MAX, POINTER_MARK, inParts, maskSecrets, partName, placesOf, projectFolder, readCopy, readEntries, utf8Bytes, wellFormed, withPointer } from '../hooks/archive'
+import type { Ref } from '../hooks/archive'
+import { MEMORY_MARK, NOTES_KEPT, givenText, memoryFolder, readAnswer, readNotes, withLearned } from '../hooks/memory'
+import type { Note } from '../hooks/memory'
 
 const START = Date.parse('2026-10-11T12:00:00Z')
 const MINUTE = 60_000
@@ -43,8 +46,13 @@ const host = (on: On, files: Map<string, string>, order: string[] = [], isDiskFu
     value: { startedAt: START, context: { tokens: 310_000, window: 1_000_000, percent: 31 }, rateLimits: [], cost: { usd: 1 } },
   }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('fs.exists', (_, e) => ({ value: files.has(e.path) }))
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) || [...files.keys()].some(path => path.startsWith(`${e.path}/`)) }))
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }))
+  on('fs.list', (_, e) => ({
+    value: [...files.keys()]
+      .filter(path => path.startsWith(`${e.path}/`))
+      .map(path => ({ name: path.slice((e.path ?? '').length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
+  }))
   on('fs.write', (_, e) => {
     if (isDiskFull && e.path.startsWith(KEPT)) {
       throw new Error('disk full')
@@ -178,34 +186,248 @@ test('a summary made ahead of time keeps the conversation and carries the line; 
   expect(JSON.parse(files.get(`${KEPT}/index.json`) ?? '{}').compactions).toHaveLength(2)
 })
 
-test('a copy made ahead of time gives way to the fuller one that follows it, and only to that', async ($, on) => {
+// The conversation a copy holds, its pointers followed: what anyone reading it back would get.
+const restored = (files: Map<string, string>, stem: string): string[] => {
+  const copy = (name: string): (string | Ref)[] => {
+    const parts = [files.get(`${KEPT}/${name}.jsonl`) ?? '']
+    for (let part = 2; files.has(`${KEPT}/${name}.part${part}.jsonl`); part += 1) {
+      parts.push(files.get(`${KEPT}/${name}.part${part}.jsonl`) ?? '')
+    }
+
+    return readCopy(parts)
+  }
+
+  return copy(stem).map(line => {
+    const held = typeof line === 'string' ? line : copy(line.ref)[line.n - 1]
+    if (typeof held !== 'string') {
+      throw new Error('a pointer that leads nowhere')
+    }
+
+    return held
+  })
+}
+const listed = (files: Map<string, string>) => readEntries(files.get(`${KEPT}/index.json`) ?? '{}')
+
+test('a later copy points to what the last one holds, writes the rest, and leaves the last one as it was', async ($, on) => {
   const clock = mock.clock(on, { now: START })
   const files = keeping()
   host(on, files)
   on('session.compact', () => ({ messages: SUMMARY, tokensBefore: 310_000, tokensAfter: 24_000 }))
   await $.session.start(START_INPUT)
-  await $.session.compact({ trigger: 'precompute', messages: TALK })
-  expect(kept(files, '.md')).toHaveLength(1)
+  const long = 'A message long enough to be worth pointing to. '.repeat(8)
+  const running = { tool_use_id: 'u9', tool: 'Bash', input: { command: 'npm run build' } }
+  // Made ahead of time while a tool still runs: its result is not there yet.
+  const ahead: SessionMessage[] = [
+    { role: 'user', text: `one ${long}`, toolUses: [] },
+    { role: 'assistant', text: `two ${long}`, toolUses: [running] },
+  ]
+  await $.session.compact({ trigger: 'precompute', messages: ahead })
+  const first = new Map([...files].filter(([path]) => path.startsWith(KEPT) && !path.endsWith('index.json')))
 
-  // The compaction that uses it comes a minute later, with one more message said.
   await clock.advance(MINUTE)
-  await $.session.compact({ trigger: 'auto', messages: [...TALK, { role: 'user', text: 'And the tests?', toolUses: [] }] })
-  const md = kept(files, '.md')
-  expect(md).toHaveLength(1)
-  expect(kept(files, '.jsonl')).toHaveLength(1)
-  // The same file, so the line the summary carries still leads to it, now with the newer words.
-  expect(md[0]).toContain('-precompute.md')
-  expect(files.get(md[0] ?? '')).toContain('And the tests?')
-  expect(files.get(kept(files, '.jsonl')[0] ?? '')).toContain('And the tests?')
-  const listed = JSON.parse(files.get(`${KEPT}/index.json`) ?? '{}').compactions
-  expect(listed).toHaveLength(1)
-  expect(listed[0]).toMatchObject({ trigger: 'precompute', then: 'auto', messages: 3 })
+  const after: SessionMessage[] = [
+    { role: 'user', text: `one ${long}`, toolUses: [] },
+    { role: 'assistant', text: `two ${long}`, toolUses: [{ ...running, text: 'built' }] },
+    { role: 'user', text: `three ${long}`, toolUses: [] },
+  ]
+  await $.session.compact({ trigger: 'auto', messages: after })
 
-  // An earlier copy that is a different conversation stays beside the new one.
-  await $.session.compact({ trigger: 'precompute', messages: [{ role: 'user', text: 'Something else.', toolUses: [] }] })
+  // Nothing already written is touched.
+  for (const [path, text] of first) {
+    expect(files.get(path)).toBe(text)
+  }
+  const word = files.get(`${KEPT}/2026-10-11T12-01-00Z-auto.jsonl`) ?? ''
+  expect(word).toContain('{"ref":"2026-10-11T12-00-00Z-precompute","n":1}')
+  expect(word).not.toContain('one A message')
+  const back = restored(files, '2026-10-11T12-01-00Z-auto').map(line => JSON.parse(line))
+  expect(back.map(row => row.text)).toEqual(after.map(message => message.text))
+  // The call that had no result ahead of time is written again, with it.
+  expect(back[1].tools[0].text).toBe('built')
+  const readable = files.get(`${KEPT}/2026-10-11T12-01-00Z-auto.md`) ?? ''
+  expect(readable).toContain('*Messages 1: saved already in `2026-10-11T12-00-00Z-precompute.md`, as messages 1 there.*')
+  expect(readable).toContain('built')
+  expect(listed(files).map(entry => entry.uses)).toEqual([undefined, ['2026-10-11T12-00-00Z-precompute']])
+
+  // A third copy points to the copies that hold the text, never to one that points on.
+  await clock.advance(MINUTE)
+  await $.session.compact({ trigger: 'manual', messages: [...after, { role: 'user', text: `four ${long}`, toolUses: [] }] })
+  expect(restored(files, '2026-10-11T12-02-00Z-manual').map(line => JSON.parse(line).text)).toEqual([...after.map(message => message.text), `four ${long}`])
+  expect(listed(files).at(-1)?.uses).toEqual(['2026-10-11T12-00-00Z-precompute', '2026-10-11T12-01-00Z-auto'])
+})
+
+test('where the last copy is gone or damaged, or the index is, the conversation is written whole', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const files = keeping()
+  host(on, files)
+  on('session.compact', () => ({ messages: SUMMARY }))
+  await $.session.start(START_INPUT)
+  const long = 'word '.repeat(60)
+  const say = (count: number): SessionMessage[] => Array.from({ length: count }, (_, index) => ({ role: 'user', text: `${index} ${long}`, toolUses: [] }))
+  const breaks: ((path: string) => void)[] = [
+    path => files.delete(path),
+    path => files.set(path, (files.get(path) ?? '').slice(0, -90)),
+    () => files.set(`${KEPT}/index.json`, '{"v":1,"compac'),
+  ]
+  let count = 1
+  for (const damage of breaks) {
+    await $.session.compact({ trigger: 'auto', messages: say(count) })
+    damage(kept(files, '.jsonl').sort().at(-1) ?? '')
+    await clock.advance(MINUTE)
+    count += 1
+    await $.session.compact({ trigger: 'auto', messages: say(count) })
+    const newest = kept(files, '.jsonl').sort().at(-1) ?? ''
+    expect(files.get(newest)).not.toContain('"ref"')
+    expect(readCopy([files.get(newest) ?? ''])).toHaveLength(count)
+    await clock.advance(MINUTE)
+    count += 1
+  }
+})
+
+test('a copy that does not read back as written is not counted as kept, and the note says so until one is', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const files = keeping()
+  let isFailing = true
+  // A disk that hands back less than it was given.
+  const disk = {
+    has: (path: string) => files.has(path),
+    keys: () => files.keys(),
+    set: (path: string, text: string) => files.set(path, text),
+    get: (path: string) => (isFailing && path.endsWith('.md') ? 'cut sh' : files.get(path)),
+  }
+  host(on, disk as unknown as Map<string, string>)
+  on('session.compact', () => ({ messages: SUMMARY }))
+  await $.session.start(START_INPUT)
+  const result = await $.session.compact({ trigger: 'manual', messages: TALK })
+  const state = () => JSON.parse(files.get('/Users/t/Library/Caches/CacheCue/s1.state.json') ?? '{}')
+
+  expect(result.messages).toEqual(SUMMARY)
+  expect(listed(files)).toHaveLength(0)
+  expect(state().archive_failed).toEqual({ at: START / 1000 })
+
+  isFailing = false
   await clock.advance(MINUTE)
   await $.session.compact({ trigger: 'manual', messages: TALK })
-  expect(kept(files, '.md')).toHaveLength(3)
+  expect(listed(files)).toHaveLength(1)
+  expect(state()).not.toHaveProperty('archive_failed')
+})
+
+test('a message is pointed to only where the text is the same to the letter', () => {
+  const line = JSON.stringify({ role: 'user', text: 'x'.repeat(100) })
+  const copies = new Map([['a', [line, { ref: 'b', n: 1 }]]])
+  expect(placesOf([line, `${line} `, '{"role":"user","text":"short"}'], copies)).toEqual([{ ref: 'a', n: 1 }, null, null])
+  // Emoji at a cut stay whole; half of one becomes a mark a file can hold.
+  const parts = inParts(['😀'.repeat(100)], 90)
+  expect(parts.join('')).toBe('😀'.repeat(100))
+  expect(parts.every(part => wellFormed(part) === part)).toBe(true)
+  expect(wellFormed('a\ud83d b')).toBe('a\ufffd b')
+})
+
+const LONG_SUMMARY: SessionMessage[] = [{ role: 'user', text: `The person wants pnpm. ${'More of the summary. '.repeat(40)}`, toolUses: [] }]
+const MEMORY = `/Users/t/Library/Application Support/CacheCue/memory/${memoryFolder('/Users/t/project')}`
+const answer = (text: string) => ({
+  value: { isAnswered: true as const, text, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+})
+
+test('with notes on, one small request picks them from the summary, and the next session starts with them', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const files = keeping({ notes: true })
+  host(on, files)
+  const asked: { model: string; prompt: string }[] = []
+  on('model.complete', (_, e) => {
+    asked.push({ model: e.model, prompt: JSON.stringify(e.prompt) })
+
+    return answer(`Sure:\n{"add":[{"kind":"preference","text":"Use pnpm, never npm. ${TOKEN}"},{"kind":"nonsense","text":"x"}],"replaced":[]}`)
+  })
+  on('session.compact', () => ({ messages: LONG_SUMMARY }))
+  on('classic.SessionStart', () => ({}))
+  await $.session.start(START_INPUT)
+  await $.session.compact({ trigger: 'precompute', messages: TALK })
+  await clock.advance(MINUTE)
+  // A summary not in use yet teaches nothing.
+  expect(asked).toHaveLength(0)
+  await $.session.compact({ trigger: 'auto', messages: [...TALK, { role: 'user', text: 'Go on.', toolUses: [] }] })
+  await clock.advance(MINUTE)
+
+  expect(asked).toHaveLength(1)
+  expect(asked[0]?.model).toBe('haiku')
+  expect(asked[0]?.prompt).toContain('The person wants pnpm.')
+  // The request holds the summary, not the conversation, nor the line about the saved copy.
+  expect(asked[0]?.prompt).not.toContain('Rename the helper.')
+  expect(asked[0]?.prompt).not.toContain(POINTER_MARK)
+
+  const versions = [...files.keys()].filter(path => path.startsWith(MEMORY))
+  expect(versions).toHaveLength(1)
+  const notes = readNotes(files.get(versions[0] ?? '') ?? '') ?? []
+  expect(notes).toHaveLength(1)
+  expect(notes[0]?.text).toBe('Use pnpm, never npm. [redacted:github]')
+  expect(notes[0]?.source).toContain('-auto.md')
+
+  const started = await $.classic.SessionStart({ source: 'startup' })
+  expect(started.additionalContext).toHaveLength(1)
+  expect(started.additionalContext?.[0]).toContain(MEMORY_MARK)
+  expect(started.additionalContext?.[0]).toContain('- preference: Use pnpm, never npm.')
+  // A session picked up again has them already.
+  expect((await $.classic.SessionStart({ source: 'resume' })).additionalContext).toBeUndefined()
+})
+
+test('with notes off nothing is asked, read or given', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const files = keeping()
+  files.set(`${MEMORY}/2026-10-11T00-00-00-000Z-app.json`, JSON.stringify({ v: 1, notes: [{ id: '1', kind: 'fact', text: 'Known.', at: '' }] }))
+  host(on, files)
+  let asks = 0
+  on('model.complete', () => {
+    asks += 1
+
+    return answer('{"add":[]}')
+  })
+  on('session.compact', () => ({ messages: LONG_SUMMARY }))
+  on('classic.SessionStart', () => ({}))
+  await $.session.start(START_INPUT)
+  await $.session.compact({ trigger: 'manual', messages: TALK })
+  await clock.advance(MINUTE)
+  expect(asks).toBe(0)
+  expect((await $.classic.SessionStart({ source: 'startup' })).additionalContext).toBeUndefined()
+})
+
+test('an answer that is no list leaves the notes alone and is said; a version cut short is passed over', async ($, on) => {
+  const clock = mock.clock(on, { now: START })
+  const files = keeping({ notes: true })
+  const good = `${MEMORY}/2026-10-10T00-00-00-000Z-app.json`
+  files.set(good, JSON.stringify({ v: 1, notes: [{ id: '1', kind: 'fact', text: 'Known.', at: '' }] }))
+  files.set(`${MEMORY}/2026-10-10T01-00-00-000Z-s0.json`, '{"v":1,"notes":[{"id"')
+  host(on, files)
+  on('model.complete', () => answer('I would rather not.'))
+  on('session.compact', () => ({ messages: LONG_SUMMARY }))
+  on('classic.SessionStart', () => ({}))
+  await $.session.start(START_INPUT)
+  await $.session.compact({ trigger: 'manual', messages: TALK })
+  await clock.advance(MINUTE)
+  expect([...files.keys()].filter(path => path.startsWith(MEMORY))).toHaveLength(2)
+  expect(JSON.parse(files.get('/Users/t/Library/Caches/CacheCue/s1.state.json') ?? '{}').notes_failed).toMatchObject({ reason: 'unreadable' })
+  expect((await $.classic.SessionStart({ source: 'clear' })).additionalContext?.[0]).toContain('Known.')
+})
+
+test("the person's notes are never replaced or pushed out, and come first", () => {
+  const note = (id: string, over: Partial<Note> = {}): Note => ({ id, kind: 'fact', text: `note ${id}`, at: '', ...over })
+  const mine = note('mine', { by: 'person' })
+  const changed = withLearned([mine, note('old')], { add: [{ kind: 'decision', text: 'new' }], replaced: ['mine', 'old'] }, '2026-10-11T12:00:00Z', undefined)
+  expect(changed?.map(kept => kept.text)).toEqual(['note mine', 'new'])
+  expect(withLearned([mine], { add: [{ kind: 'fact', text: 'note mine' }], replaced: [] }, '2026-10-11T12:00:00Z', undefined)).toBeNull()
+
+  const full = [mine, ...Array.from({ length: NOTES_KEPT - 1 }, (_, index) => note(`${index}`))]
+  const over = withLearned(full, { add: [{ kind: 'fact', text: 'newest' }], replaced: [] }, '2026-10-11T12:00:00Z', undefined) ?? []
+  expect(over).toHaveLength(NOTES_KEPT)
+  expect(over[0]).toEqual(mine)
+  expect(over[1]?.id).toBe('1')
+  expect(over.at(-1)?.text).toBe('newest')
+
+  const given = givenText(over, '/m') ?? ''
+  expect(given.indexOf('note mine')).toBeLessThan(given.indexOf('newest'))
+  expect(given.length).toBeLessThan(7_500)
+  expect(givenText([], '/m')).toBeNull()
+  expect(readAnswer(`{"add":[{"kind":"fact","text":"${'长'.repeat(400)}"}]}`)?.add[0]?.text).toHaveLength(300)
+  expect(memoryFolder('/Users/t/app')).not.toBe(memoryFolder('/Users/t/old/app'))
 })
 
 test('two compactions in the same second are both kept', async ($, on) => {
@@ -358,8 +580,8 @@ test('a conversation too large for one file is kept whole, as parts', async ($, 
   const files = keeping()
   host(on, files)
   on('session.compact', () => ({ messages: SUMMARY, tokensBefore: 900_000, tokensAfter: 30_000 }))
-  // Six messages of 1.5 MB each: 9 MB, where one write holds 4 MiB.
-  const long: SessionMessage[] = Array.from({ length: 6 }, (_, index) => ({
+  // Four messages of 1.5 MB each: 6 MB, where one write holds 4 MiB.
+  const long: SessionMessage[] = Array.from({ length: 4 }, (_, index) => ({
     role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
     text: `${index}:${'word '.repeat(300_000)}`,
     toolUses: [],
@@ -376,7 +598,7 @@ test('a conversation too large for one file is kept whole, as parts', async ($, 
   }
   // Every message is in the word-for-word copy, across its parts.
   const whole = jsonl.sort((a, b) => a.length - b.length || a.localeCompare(b)).map(path => files.get(path)).join('')
-  for (let index = 0; index < 6; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     expect(whole).toContain(`"text":"${index}:word`)
   }
   expect(files.get(md.find(path => !path.includes('.part')) ?? '')).toContain('Part 1 of')

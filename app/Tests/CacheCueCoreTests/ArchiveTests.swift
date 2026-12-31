@@ -80,12 +80,13 @@ final class ArchiveTests: XCTestCase {
         let original = try Data(contentsOf: old.appendingPathComponent("2026-10-01T12-00-00Z-auto.jsonl"))
         let before = Archive.usage(in: directory)
 
-        XCTAssertEqual(Archive.compress(in: directory, now: now), 1)
+        XCTAssertEqual(Archive.compress(in: directory, now: now), 2)
         let packed = old.appendingPathComponent("2026-10-01T12-00-00Z-auto.jsonl.gz")
         XCTAssertTrue(exists(packed))
         XCTAssertFalse(exists(old.appendingPathComponent("2026-10-01T12-00-00Z-auto.jsonl")))
-        // The readable copy and the newer session are left as they were.
-        XCTAssertTrue(exists(old.appendingPathComponent("2026-10-01T12-00-00Z-auto.md")))
+        // The readable copy is packed as well; the newer session is left as it was.
+        XCTAssertTrue(exists(old.appendingPathComponent("2026-10-01T12-00-00Z-auto.md.gz")))
+        XCTAssertFalse(exists(old.appendingPathComponent("2026-10-01T12-00-00Z-auto.md")))
         XCTAssertTrue(exists(fresh.appendingPathComponent("2026-10-11T12-00-00Z-auto.jsonl")))
         let after = Archive.usage(in: directory)
         XCTAssertEqual(after.compactions, before.compactions)
@@ -139,6 +140,69 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(usage.recent.count, 1)
         // Its size is every file's.
         XCTAssertGreaterThan(usage.bytes, 7000)
+    }
+
+    func testACompressedCopyIsOnlyTrustedWhenItUnpacksToTheVerySame() throws {
+        let file = home.appendingPathComponent("a.md")
+        try Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31 >> 3) }).write(to: file)
+        let same = home.appendingPathComponent("same.md")
+        try FileManager.default.copyItem(at: file, to: same)
+        try Archive.gzip(file, dated: now)
+        let packed = home.appendingPathComponent("a.md.gz")
+        XCTAssertFalse(exists(file))
+        XCTAssertTrue(Archive.unpacks(packed, to: same))
+
+        // One letter off, one letter short, one letter more, or a damaged file: not the same.
+        let original = try Data(contentsOf: same)
+        var changed = original
+        changed[2_500_000] ^= 1
+        for other in [changed, original.dropLast(), original + [1]] {
+            try Data(other).write(to: same)
+            XCTAssertFalse(Archive.unpacks(packed, to: same))
+        }
+        try original.write(to: same)
+        try Data(contentsOf: packed).dropLast(2000).write(to: packed)
+        XCTAssertFalse(Archive.unpacks(packed, to: same))
+    }
+
+    /// Writes a session's index: each copy's name and those it points to.
+    func index(_ folder: URL, _ entries: [(String, [String])]) throws {
+        let list = entries.map { ["md": "\($0.0).md", "uses": $0.1] as [String: Any] }
+        try JSONSerialization.data(withJSONObject: ["v": 1, "compactions": list])
+            .write(to: folder.appendingPathComponent("index.json"))
+    }
+
+    func testASessionThatGoesOnLosesOnlyItsOldCopiesThatNothingPointsTo() throws {
+        let (first, second, third) = ("2026-08-01T12-00-00Z-auto", "2026-08-02T12-00-00Z-auto", "2026-10-10T12-00-00Z-auto")
+        let folder = try keep("s1", stem: first, daysAgo: 70)
+        try keep("s1", stem: second, daysAgo: 69)
+        try keep("s1", stem: third, daysAgo: 1)
+        Archive.compress(in: directory, now: now)
+        let cutoff = now.addingTimeInterval(-30 * 86400)
+
+        // The newest still points to the second: only the first may go, both its copies.
+        try index(folder, [(first, []), (second, [first]), (third, [second])])
+        XCTAssertEqual(
+            Set(Archive.expired(in: folder, before: cutoff).map(\.lastPathComponent)),
+            ["\(first).md.gz", "\(first).jsonl.gz"])
+
+        // A copy the index does not know of, or an index that does not read: nothing goes.
+        try index(folder, [(first, []), (second, [])])
+        XCTAssertEqual(Archive.expired(in: folder, before: cutoff), [])
+        try Data("{\"compac".utf8).write(to: folder.appendingPathComponent("index.json"))
+        XCTAssertEqual(Archive.expired(in: folder, before: cutoff), [])
+    }
+
+    func testTheListSaysWhatEachSessionHas() throws {
+        try keep("s1", stem: "2026-10-01T12-00-00Z-auto", daysAgo: 10)
+        try keep("s1", stem: "2026-10-05T12-00-00Z-manual", daysAgo: 6)
+        try keep("s2", project: "site", stem: "2026-10-09T09-00-00Z-auto", daysAgo: 2)
+        Archive.compress(in: directory, now: now)
+        let list = Archive.list(in: directory)
+        XCTAssertEqual(list.map(\.project), ["site", "app"])
+        XCTAssertEqual(list.map(\.compactions), [1, 2])
+        XCTAssertEqual(list.last?.latest, Archive.kept(named: "2026-10-05T12-00-00Z-manual.md")?.at)
+        XCTAssertGreaterThan(list[1].bytes, 0)
     }
 
     func testSizesReadAsFinderSaysThem() {

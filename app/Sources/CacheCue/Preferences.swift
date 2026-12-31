@@ -41,6 +41,16 @@ enum Preferences {
     static let archiveKey = "archiveCompactions"
     /// Masking what looks like a credential in what is kept; on unless turned off.
     static let archiveRedactKey = "archiveRedact"
+    /// Picking notes out of each summary for the project's next sessions; off until the person turns it on.
+    static let notesKey = "memoryNotes"
+    /// How many days what is kept stays, one of `Archive.keepChoices`; 0 is for good.
+    static let archiveKeepKey = "archiveKeepDays"
+    /// The folder the second copy goes under; empty while there is none.
+    static let backupFolderKey = "backupFolder"
+    /// When the backup was last brought up to date, in epoch seconds.
+    static let backupAtKey = "backupAt"
+    /// Tells this Mac's notes from another's in the same backup: random, and says nothing about the Mac.
+    static let backupMacKey = "backupMac"
     /// The person has answered the one-time offer to turn keeping on.
     static let archiveAskedKey = "archiveAsked"
     /// The person has been told once that what is kept has grown large.
@@ -50,7 +60,27 @@ enum Preferences {
     static var archiveSettings: Archive.Settings {
         let defaults = UserDefaults.standard
         return Archive.Settings(
-            on: defaults.bool(forKey: archiveKey), redact: defaults.object(forKey: archiveRedactKey) as? Bool ?? true)
+            on: defaults.bool(forKey: archiveKey), redact: defaults.object(forKey: archiveRedactKey) as? Bool ?? true,
+            notes: defaults.bool(forKey: notesKey))
+    }
+
+    static var backupFolder: URL? {
+        let path = UserDefaults.standard.string(forKey: backupFolderKey) ?? ""
+        return path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    static var backupMac: String {
+        if let mac = UserDefaults.standard.string(forKey: backupMacKey) { return mac }
+        let mac = UUID().uuidString
+        UserDefaults.standard.set(mac, forKey: backupMacKey)
+        return mac
+    }
+
+    /// Before when what was kept is to go; nil while it stays for good.
+    static func archiveCutoff(now: Date) -> Date? {
+        let days = UserDefaults.standard.integer(forKey: archiveKeepKey)
+        guard days > 0, Archive.keepChoices.contains(days) else { return nil }
+        return now.addingTimeInterval(-Double(days) * 86400)
     }
 
     static var leftSessions: Set<String> {

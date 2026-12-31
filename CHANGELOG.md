@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0
+
+- **Notes for new sessions.** A second switch under Memory in Settings, off until you turn it on. After each compaction, one small request to Haiku picks decisions, preferences, pitfalls and facts out of the summary, and new sessions in the same project start with them. The request goes through your own Claude Code and counts toward your own usage.
+- **A page to look after what is kept.** Settings → Memory → Manage: read, search, change, delete and add notes by project, open the conversation a note came from, and see the saved conversations session by session, each with its own Move to Trash. A note you wrote or changed is never replaced, and one you delete is gone from every version kept.
+- **Each message is saved once.** A copy now holds what is new since the session's last one and names the earlier file for the rest, so frequent compactions no longer save the same conversation again and again. No copy is ever overwritten, and each is read back after writing before Claude is told about it.
+- **Saved copies take less room.** After a week the readable copies are compressed too, and an original is removed only once the compressed file has been seen to unpack to exactly the same bytes.
+- **Back up to iCloud Drive, Google Drive or any folder.** Off until you choose a place. Saved conversations and notes are then copied there after each compaction, compressed and compared byte for byte, and Apple's or Google's own app carries them to your account; CacheCue asks for no sign-in and sends nothing itself. Deleting a conversation on this Mac leaves its backup in place. **Restore from backup** brings back what a Mac does not have, a new one included, and overwrites nothing.
+- **Choose how long copies are kept.** For good, as before, or 365, 90 or 30 days. What is past its time goes to the Trash, except a copy a newer one still points to.
+- **Told when saving fails.** If a conversation could not be saved before it was compacted, or no notes could be taken from a summary, the popover says so until the next one goes well.
+- **A ninth lesson** in the guide: where the details go after a compaction, and how to get them back.
+- **Fixed: the popover's drawings kept running after it closed**, which cost about 18% of a processor core for as long as the app was open. They now stop when the popover is out of sight.
+- The settings page scrolls on small screens.
+- **What the privacy promise now says.** With notes on, the plugin has Claude Code send the summary to Haiku, and the app reads the notes to show them to you. With a backup folder chosen, conversations and notes are also in that folder, and in your iCloud or Google account if it syncs. It writes to seven places, not five. With all three off, nothing has changed.
+- Plugin 0.13.0.
+
 ## 1.4.0
 
 - **Save conversations before compaction.** One switch in Settings, off until you turn it on. Before any compaction (your `/compact`, Claude Code's automatic one, the summary it prepares while idle, or one CacheCue runs) the full conversation is written to `~/Library/Application Support/CacheCue/archive/` on your Mac: a readable Markdown copy with the files changed, files read and commands run listed first, and a line-per-message copy for scripts. One line after the summary tells Claude where to look when a detail is missing. No skill or hook to set up.

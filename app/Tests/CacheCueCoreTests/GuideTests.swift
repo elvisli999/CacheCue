@@ -7,7 +7,7 @@ final class GuideTests: XCTestCase {
         let english = Guide.lessons(.en)
         XCTAssertEqual(english.map(\.id), [
             "context-cost", "cache-clock", "compact-cost", "best-moment", "compact-clear-rewind", "cache-breakers",
-            "small-context", "reading-cachecue",
+            "small-context", "reading-cachecue", "keeping-details",
         ])
         for language in Language.allCases {
             let lessons = Guide.lessons(language)
@@ -64,6 +64,13 @@ final class GuideTests: XCTestCase {
             for term in ["5h", "7d", "70", "90", "live", "exp", "/compact"] {
                 XCTAssertTrue(lessons["reading-cachecue"]!.contains(term), "\(name) \(term)")
             }
+            // The lesson names the switches and the way to the page as the settings themselves do.
+            let strings = Strings.of(language)
+            for term in [strings.archiveToggle, strings.memoryToggle, strings.settingsMemory, strings.memoryManage, strings.backupTo, ".gz", "Haiku", "Time Machine"] {
+                XCTAssertTrue(lessons["keeping-details"]!.contains(term), "\(name) \(term)")
+            }
+            XCTAssertEqual([strings.keepDays, strings.keepConfirm, strings.backupRestored, strings.backupWaiting].map { $0.components(separatedBy: "%d").count }, [2, 2, 2, 2], name)
+            XCTAssertEqual(strings.backupDone.components(separatedBy: "%@").count, 2, name)
             // The figures the lessons rest on.
             XCTAssertTrue(lessons["cache-clock"]!.contains("20"), name)
             // The multiples by model, and the setting that picks the cache's lifetime.

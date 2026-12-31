@@ -23,47 +23,13 @@ final class UsageModel: ObservableObject {
     private var savedHistory: History
     private var lastSave = Date.distantPast
 
-    /// What the plugin has kept of conversations before compaction, where the person turned
-    /// that on: counted by names and sizes, never opened.
-    @Published private(set) var archive = Archive.Usage()
-    private let archiveDirectory = Archive.directory(home: FileManager.default.homeDirectoryForCurrentUser)
-    /// Seconds between two counts of the archive, and between two rounds of compressing old copies.
+    /// What was kept of conversations, and the notes taken from them.
+    let memory = MemoryModel(home: FileManager.default.homeDirectoryForCurrentUser)
+    /// Seconds between two counts of the archive, and between two rounds of housekeeping.
     private static let archiveCountEvery = 300
     private static let archiveTidyEvery = 86400
     /// When the latest compaction any session told of happened, in epoch seconds.
     private var lastCompactionSeen: Double = 0
-
-    /// Tells the plugin what the person chose about keeping conversations, then counts again.
-    func syncArchive() {
-        try? Archive.write(Preferences.archiveSettings, to: archiveDirectory)
-        countArchive(tidying: false)
-    }
-
-    /// Moves kept sessions to the Trash: those whose latest compaction is older than `days`, or all.
-    func trashArchive(olderThan days: Int?) {
-        let cutoff = days.map { Date().addingTimeInterval(-Double($0) * 86400) }
-        let directory = archiveDirectory
-        // A year of compactions is thousands of files: listed and moved off the main thread.
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            Archive.trash(Archive.sessions(in: directory, keptBefore: cutoff))
-            let usage = Archive.usage(in: directory)
-            Task { @MainActor in self?.archive = usage }
-        }
-    }
-
-    func revealArchive() {
-        NSWorkspace.shared.open(archiveDirectory)
-    }
-
-    /// Off the main thread: a year of compactions is thousands of files.
-    private func countArchive(tidying: Bool) {
-        let directory = archiveDirectory
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            if tidying { Archive.compress(in: directory, now: Date()) }
-            let usage = Archive.usage(in: directory)
-            Task { @MainActor in self?.archive = usage }
-        }
-    }
 
     /// The session kept in view by choice; nil follows whichever did something last.
     private var pinned: String? {
@@ -137,8 +103,7 @@ final class UsageModel: ObservableObject {
         Notifier.shared.showSession = { [weak self] id in self?.pin(id) }
         Notifier.shared.act = { [weak self] id, action in self?.send(action, to: id, at: Date()) }
         // The word for the plugin is written again at every launch: the folder may have been moved or emptied.
-        try? Archive.write(Preferences.archiveSettings, to: archiveDirectory)
-        countArchive(tidying: true)
+        memory.start()
         // .common keeps the countdown moving while the popover is open.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -179,7 +144,7 @@ final class UsageModel: ObservableObject {
         lastCompactionSeen = max(lastCompactionSeen, compacted)
         // Counted with keeping off too: what was kept before stays on the Mac, and stays in sight.
         if ticks % UsageModel.archiveCountEvery == 0 || isNewlyCompacted {
-            countArchive(tidying: ticks % UsageModel.archiveTidyEvery == 0)
+            memory.count(tidying: ticks % UsageModel.archiveTidyEvery == 0)
         }
     }
 
@@ -266,8 +231,8 @@ struct UsageBarApp: App {
                 summary: model.summary, week: model.week, updater: updater, pin: model.pin,
                 choices: model.choices, setChoice: model.setChoice, support: support,
                 isShowingSupport: support.isPresented, unreadReplies: support.unread.count,
-                archive: model.archive, syncArchive: model.syncArchive, trashArchive: model.trashArchive,
-                revealArchive: model.revealArchive)
+                memory: model.memory)
+                .modifier(StillWhenUnseen())
                 .background(Material.regular)
         } label: {
             Image(nsImage: MenuBarLabel.image(for: model.summary, marksWaiting: Preferences.showsWaitingMark))
@@ -398,7 +363,7 @@ enum Entry {
             // `kept` draws a terminal connected with an earlier status line still running behind.
             let isSetupPage = name == "setup" || name == "kept"
             let page: Page = isSupportPage || isSetupPage ? .dashboard
-                : name.map { $0 == "guide" ? .guide : $0 == "about" ? .about : $0 == "settings" ? .settings : .lesson($0) } ?? .dashboard
+                : name.map { $0 == "memory" ? .memory : $0 == "guide" ? .guide : $0 == "about" ? .about : $0 == "settings" ? .settings : .lesson($0) } ?? .dashboard
             // `--forecast <turns>` draws the session in view that many turns from automatic compaction.
             var summary = summary
             if let turns = value(after: "--forecast").flatMap(Int.init) { summary.current?.turnsToCompact = turns }
@@ -419,13 +384,7 @@ enum Entry {
                 unread: arguments.contains("--unread") || name == "reply" ? 1 : 0,
                 contrast: arguments.contains("--contrast"), marksLevels: arguments.contains("--no-color"),
                 // `--archive` draws the offer to keep conversations, and the settings with keeping on.
-                archive: arguments.contains("--archive") || arguments.contains("--memory")
-                    ? Archive.Usage(
-                        compactions: 37, bytes: 412_000_000,
-                        recent: (0..<Archive.recentShown).map {
-                            Archive.Kept(at: Date().addingTimeInterval(Double($0 - Archive.recentShown) * 21_600), trigger: "auto")
-                        })
-                    : nil,
+                archive: arguments.contains("--archive") || arguments.contains("--memory") || page == .memory,
                 memory: arguments.contains("--memory"))
             return
         }
@@ -450,7 +409,7 @@ enum Render {
     static func write(
         _ summary: Summary, to folder: URL, dark: Bool, language: Language, page: Page, support: SupportModel? = nil,
         name: String? = nil, week: Week = Week(), choices: [String: BeforeExpiry] = [:], unread: Int = 0,
-        contrast: Bool = false, marksLevels: Bool = false, archive: Archive.Usage? = nil, memory: Bool = false
+        contrast: Bool = false, marksLevels: Bool = false, archive: Bool = false, memory: Bool = false
     ) {
         Palette.forcesStrong = contrast
         let appearance = NSAppearance(
@@ -466,10 +425,11 @@ enum Render {
         case .lesson(let id): suffix = "lesson-\(id)-" + suffix
         case .about: suffix = "about-" + suffix
         case .settings: suffix = "settings-" + suffix
+        case .memory: suffix = "notes-" + suffix
         }
         if page == .dashboard, support != nil || name == "setup" || name == "kept", let name { suffix = "\(name)-" + suffix }
         if unread > 0, name != "reply" { suffix = "unread-" + suffix }
-        if archive != nil { suffix = (memory ? "memory-" : "archive-") + suffix }
+        if archive, page != .memory { suffix = (memory ? "memory-" : "archive-") + suffix }
         if contrast { suffix += "-contrast" }
         if marksLevels { suffix += "-nocolor" }
 
@@ -479,7 +439,7 @@ enum Render {
                 summary: summary, week: week, isPreview: true, previewLanguage: language, initialPage: page,
                 choices: choices, support: support,
                 isShowingSupport: support?.isPresented ?? false, unreadReplies: unread,
-                archive: archive ?? Archive.Usage(), previewsArchive: archive != nil, previewsMemory: memory,
+                memory: archive ? .sample() : MemoryModel(home: nil), previewsArchive: archive, previewsMemory: memory,
                 previewsSetup: name == "setup", previewsKept: name == "kept")
                 .environment(\.forcesLevelMarks, marksLevels)
                 .environment(\.standsStill, true)

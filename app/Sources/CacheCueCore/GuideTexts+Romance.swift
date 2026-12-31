@@ -90,6 +90,18 @@ extension Guide {
                 "Chaque carte de session propose un choix pour le moment où le cache va refroidir : ne rien faire ; le garder au chaud, CacheCue relisant le cache par une requête d’une ligne environ 3 minutes avant qu’il expire, jusqu’à 3 fois de suite, sans rien ajouter à la conversation ; ou compacter, CacheCue lançant /compact pour vous dès que la session est inactive et qu’il reste environ 5 minutes de cache, ce qui supprime des détails et ne s’annule pas. Les deux coûtent un peu, donc rien n’est activé tant que vous ne l’avez pas choisi. Quand Claude Code compacte lui-même une session de terminal inactive, la carte l’indique et CacheCue n’intervient pas.",
             ],
             takeaway: "Pas de point, rien à faire. Un point : ouvrez la fenêtre et lisez la carte."),
+        "keeping-details": Text(
+            title: "Où vont les détails après un compactage",
+            summary: "Le résumé les laisse de côté. CacheCue peut les garder.",
+            points: [
+                "Avec « Enregistrer les conversations avant le compactage » activé dans les réglages, CacheCue enregistre d’abord le texte entier sur ce Mac : chaque message, chaque appel d’outil et sa sortie. Les images et la réflexion de Claude n’y sont pas, et ce qui ressemble à une clé est masqué.",
+                "Une ligne après le résumé dit à Claude où est ce fichier. Demandez-lui de chercher dans la conversation enregistrée pourquoi une chose a été faite : il peut chercher au lieu de deviner.",
+                "Chaque copie ne contient que le nouveau et indique le fichier précédent pour le reste. Après une semaine, les copies sont compressées en .gz. Rien ne part tant que vous ne choisissez pas une durée.",
+                "« Prendre des notes pour les nouvelles sessions » va plus loin : après chaque compactage, une petite requête à Haiku retient décisions, préférences et pièges, et les nouvelles sessions du même projet commencent avec.",
+                "Une note peut être fausse ou vieillir. Dans Réglages › Mémoire › Gérer, vous pouvez les modifier, les supprimer ou en ajouter. Celles que vous avez écrites ou modifiées ne sont jamais remplacées.",
+                "Tout est sur ce seul Mac. Si le disque lâche, tout part avec : gardez une sauvegarde, avec Time Machine par exemple. « Sauvegarder vers » dans les réglages peut aussi garder une copie dans iCloud Drive, Google Drive ou un autre dossier.",
+            ],
+            takeaway: "Gardez le texte entier et des notes courtes : ce que le résumé laisse de côté se retrouve."),
     ]
 
     static let es: [String: Text] = [
@@ -180,6 +192,18 @@ extension Guide {
                 "Cada tarjeta de sesión ofrece qué hacer cuando la caché está por enfriarse: nada; mantenerla caliente, en cuyo caso CacheCue vuelve a leer la caché con una petición de una línea unos 3 minutos antes de que caduque, hasta 3 veces seguidas, sin añadir nada a la conversación; o compactar, en cuyo caso CacheCue ejecuta /compact por ti cuando la sesión está inactiva y quedan unos 5 minutos de caché, lo que descarta detalles y no se puede deshacer. Ambas cuestan un poco, así que ninguna está activa hasta que la elijas. Cuando Claude Code compacta por sí mismo una sesión de terminal inactiva, la tarjeta lo dice y CacheCue no interviene.",
             ],
             takeaway: "Sin punto, nada que hacer. Con punto, abre la ventana y lee la tarjeta."),
+        "keeping-details": Text(
+            title: "Adónde van los detalles tras compactar",
+            summary: "El resumen los descarta. CacheCue puede conservarlos.",
+            points: [
+                "Con «Guardar las conversaciones antes de compactar» activado en los ajustes, CacheCue guarda antes el texto completo en este Mac: cada mensaje, cada llamada a una herramienta y su salida. Las imágenes y el razonamiento de Claude no se incluyen, y lo que parece una clave se oculta.",
+                "Una línea tras el resumen le dice a Claude dónde está el archivo. Pídele que busque en la conversación guardada por qué se hizo algo y podrá buscar en vez de adivinar.",
+                "Cada copia contiene solo lo nuevo e indica el archivo anterior para lo demás. Al cabo de una semana se comprimen en .gz. Nada desaparece si no eliges cuánto conservarlas.",
+                "«Tomar notas para las sesiones nuevas» va un paso más allá: tras cada compactación, una pequeña petición a Haiku recoge decisiones, preferencias y tropiezos, y las sesiones nuevas del mismo proyecto empiezan con ellos.",
+                "Las notas pueden ser erróneas o quedar anticuadas. En Ajustes › Memoria › Gestionar puedes cambiarlas, eliminarlas o añadir otras. Las que tú escribiste o cambiaste nunca se sustituyen.",
+                "Todo está solo en este Mac. Si el disco falla, se pierde también: ten una copia de seguridad, por ejemplo con Time Machine. «Copia de seguridad en» en los ajustes también puede guardar una copia en iCloud Drive, Google Drive u otra carpeta.",
+            ],
+            takeaway: "Guarda el texto completo y notas breves: lo que el resumen descarta se puede consultar."),
     ]
 
     static let pt: [String: Text] = [
@@ -270,6 +294,18 @@ extension Guide {
                 "Cada cartão de sessão oferece o que fazer quando o cache está para esfriar: nada; mantê-lo aquecido, em que o CacheCue relê o cache com uma requisição de uma linha cerca de 3 minutos antes de expirar, até 3 vezes seguidas, sem adicionar nada à conversa; ou compactar, em que o CacheCue executa /compact por você quando a sessão está ociosa e restam cerca de 5 minutos de cache, o que descarta detalhes e não pode ser desfeito. As duas custam um pouco, por isso nenhuma fica ativa até você escolher. Quando o Claude Code compacta sozinho uma sessão de terminal ociosa, o cartão avisa e o CacheCue não interfere.",
             ],
             takeaway: "Sem ponto, nada a fazer. Com ponto, abra a janela e leia o cartão."),
+        "keeping-details": Text(
+            title: "Para onde vão os detalhes depois de compactar",
+            summary: "O resumo deixa-os de fora. O CacheCue pode guardá-los.",
+            points: [
+                "Com “Guardar as conversas antes de compactar” ativado nas definições, o CacheCue guarda primeiro o texto completo neste Mac: cada mensagem, cada chamada de ferramenta e o seu resultado. As imagens e o raciocínio do Claude não entram, e o que parece uma chave é ocultado.",
+                "Uma linha depois do resumo diz ao Claude onde está o ficheiro. Peça-lhe que procure na conversa guardada porque é que algo foi feito e ele pode procurar em vez de adivinhar.",
+                "Cada cópia tem só o que é novo e indica o ficheiro anterior para o resto. Ao fim de uma semana, as cópias são comprimidas em .gz. Nada sai sem que escolha por quanto tempo as manter.",
+                "“Tomar notas para as novas sessões” vai mais longe: depois de cada compactação, um pequeno pedido ao Haiku recolhe decisões, preferências e armadilhas, e as novas sessões do mesmo projeto começam com elas.",
+                "As notas podem estar erradas ou desatualizadas. Em Ajustes › Memória › Gerir pode alterá-las, eliminá-las ou juntar outras. As que escreveu ou alterou nunca são substituídas.",
+                "Está tudo apenas neste Mac. Se o disco falhar, perde-se também: tenha uma cópia de segurança, por exemplo com o Time Machine. “Cópia de segurança em” nas definições também pode manter uma cópia no iCloud Drive, no Google Drive ou noutra pasta.",
+            ],
+            takeaway: "Guarde o texto completo e notas curtas: o que o resumo deixa de fora pode ser consultado."),
     ]
 
     static let it: [String: Text] = [
@@ -360,5 +396,17 @@ extension Guide {
                 "Ogni scheda di sessione offre una scelta per quando la cache sta per raffreddarsi: niente; tenerla calda, con CacheCue che rilegge la cache con una richiesta di una riga circa 3 minuti prima che scada, fino a 3 volte di fila, senza aggiungere nulla alla conversazione; oppure compattare, con CacheCue che esegue /compact per te quando la sessione è inattiva e restano circa 5 minuti di cache, il che elimina dettagli e non si può annullare. Entrambe costano un po’, quindi nessuna è attiva finché non la scegli. Quando Claude Code compatta da solo una sessione di terminale inattiva, la scheda lo dice e CacheCue non interviene.",
             ],
             takeaway: "Nessun punto, niente da fare. Un punto: apri la finestra e leggi la scheda."),
+        "keeping-details": Text(
+            title: "Dove finiscono i dettagli dopo la compattazione",
+            summary: "Il riassunto li tralascia. CacheCue può conservarli.",
+            points: [
+                "Con “Salva le conversazioni prima di compattare” attivo nelle impostazioni, CacheCue salva prima il testo completo su questo Mac: ogni messaggio, ogni chiamata a uno strumento e il suo risultato. Le immagini e il ragionamento di Claude non ci sono, e ciò che sembra una chiave viene oscurato.",
+                "Una riga dopo il riassunto dice a Claude dov’è il file. Chiedigli di cercare nella conversazione salvata perché una cosa è stata fatta: potrà cercare invece di tirare a indovinare.",
+                "Ogni copia contiene solo le novità e indica il file precedente per il resto. Dopo una settimana le copie vengono compresse in .gz. Nulla sparisce se non scegli per quanto tenerle.",
+                "“Prendi appunti per le nuove sessioni” fa un passo in più: dopo ogni compattazione una piccola richiesta a Haiku raccoglie decisioni, preferenze e insidie, e le nuove sessioni dello stesso progetto partono da lì.",
+                "Gli appunti possono essere sbagliati o invecchiare. In Impostazioni › Memoria › Gestisci puoi modificarli, eliminarli o aggiungerne. Quelli scritti o modificati da te non vengono mai sostituiti.",
+                "È tutto solo su questo Mac. Se il disco si guasta, si perde anche questo: tieni un backup, per esempio con Time Machine. “Backup su” nelle impostazioni può tenere una copia anche in iCloud Drive, Google Drive o in un’altra cartella.",
+            ],
+            takeaway: "Salva il testo completo e tieni appunti brevi: ciò che il riassunto tralascia si può ritrovare."),
     ]
 }

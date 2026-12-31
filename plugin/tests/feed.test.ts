@@ -140,8 +140,8 @@ test('in a terminal it says what the session is doing and leaves the figures to 
     '/Users/t/Library/Caches/CacheCue/s1.state.json',
   ])
   expect(states(written)).toEqual([
-    { session_id: 's1', state: 'running', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
-    { session_id: 's1', state: 'idle', at: (START + MINUTE) / 1000, seen: (START + MINUTE) / 1000, turns: 1, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
+    { session_id: 's1', state: 'running', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.13.0' },
+    { session_id: 's1', state: 'idle', at: (START + MINUTE) / 1000, seen: (START + MINUTE) / 1000, turns: 1, accepts: ['compact', 'warm', 'instructions'], plugin: '0.13.0' },
   ])
 })
 
@@ -185,7 +185,7 @@ test('a prompt for permission marks the session as waiting; other notifications 
 
   await $.classic.Notification({ message: 'Claude needs your permission', notification_type: 'permission_prompt' })
   expect(states(written)).toEqual([
-    { session_id: 's1', state: 'waiting', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.12.2' },
+    { session_id: 's1', state: 'waiting', at: START / 1000, seen: START / 1000, turns: 0, accepts: ['compact', 'warm', 'instructions'], plugin: '0.13.0' },
   ])
 })
 

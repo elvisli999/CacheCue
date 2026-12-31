@@ -197,9 +197,15 @@ public struct SessionView: Equatable {
     public var idleCompactMin: Double? = nil
     /// The plugin left a note for this session, and the version it says it is (0.8.0 and later).
     public var hasNote = false
+    /// The folder the session works in.
+    public var cwd: String? = nil
     public var pluginVersion: String? = nil
     /// Subagents started in the session's current or last turn, as its plugin counts them.
     public var agentsThisTurn: Int? = nil
+    /// The last conversation that could not be saved before a compaction, and the last summary
+    /// no notes could be taken from; nil once the next one went well.
+    public var archiveFailed: SessionState.KeepFailure? = nil
+    public var notesFailed: SessionState.KeepFailure? = nil
     /// How long a request the app left for this session has gone unanswered.
     public var unansweredFor: TimeInterval? = nil
     /// How long ago the plugin last said it was looking for requests; nil from a plugin that does not say.
@@ -428,8 +434,11 @@ public struct Summary: Equatable {
             warmFailed: state?.warmFailed,
             idleCompactMin: state?.idleCompact?.minTokens,
             hasNote: state != nil,
+            cwd: snapshot.cwd,
             pluginVersion: state?.plugin,
             agentsThisTurn: state?.agents,
+            archiveFailed: state?.archiveFailed,
+            notesFailed: state?.notesFailed,
             unansweredFor: askedAt.map { at - $0 },
             quietFor: state?.seen.map { at - $0 })
     }

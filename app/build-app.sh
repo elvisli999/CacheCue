@@ -115,6 +115,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHumanReadableCopyright</key><string>MIT License</string>
     <!-- Menu bar only: no Dock icon, no app menu. -->
     <key>LSUIElement</key><true/>
+    <key>NSFileProviderDomainUsageDescription</key><string>CacheCue puts your backup in the folder you choose in iCloud Drive or Google Drive.</string>
 $UPDATER_KEYS
 </dict>
 </plist>

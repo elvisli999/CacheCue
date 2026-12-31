@@ -40,12 +40,13 @@ A notification before a cache goes cold, off until you turn it on, carries the s
 
 And one switch for every session, off until you turn it on:
 
-- **Save conversations before compaction.** Before any compaction (yours, Claude Code's own, or one CacheCue runs) the full conversation is written to a folder on your Mac, and one line after the summary tells Claude where to look when a detail is missing. No skill or hook to set up. Nothing is sent anywhere, and nothing is deleted for you.
+- **Save conversations before compaction.** Before any compaction (yours, Claude Code's own, or one CacheCue runs) the full conversation is written to a folder on your Mac, and one line after the summary tells Claude where to look when a detail is missing. No skill or hook to set up. Nothing leaves your Mac unless you choose a backup folder, and nothing is deleted unless you choose for how long to keep it.
+- **Notes for new sessions.** Turn it on, and after each compaction one small request to Haiku, on your own usage, picks decisions, preferences and pitfalls out of the summary. New sessions in the project start with them, and you can read, change and delete every one.
 
 ## What it never does
 
 - **No credentials.** It never reads your Claude login, Keychain items or cookies.
-- **No transcripts, unless you ask it to keep them.** It works only from the figures Claude Code hands to a status line command or a plugin. If you turn on *Save conversations before compaction*, the plugin writes the conversation being compacted to a folder on your Mac. The app never opens those files, and nothing in them is sent anywhere.
+- **No transcripts, unless you ask it to keep them.** It works only from the figures Claude Code hands to a status line command or a plugin. If you turn on *Save conversations before compaction*, the plugin writes the conversation being compacted to a folder on your Mac. The app never shows or reads what was said, and sends none of it anywhere. If you choose a backup folder in iCloud Drive or Google Drive, copies go into it, and Apple's or Google's app carries them to your account. If you also turn on notes, the plugin has your own Claude Code send each compaction's summary to Haiku.
 - **Nothing drawn inside Claude Code.** No status line, no band. Everything is in the menu bar. (With saving on, one line of text follows each compaction's summary, for Claude to read.)
 - **No network for your sessions.** The app goes online only to check for updates, and for support tickets you send yourself.
 
@@ -57,7 +58,7 @@ And one switch for every session, off until you turn it on:
 ## More
 
 - [Manual](docs/manual.md): [how the advice is worked out](docs/manual.md#what-cachecue-advises), [keeping warm and compacting](docs/manual.md#before-a-cache-goes-cold-keep-it-warm-compact-it-or-leave-it), [what the Connect buttons change](docs/manual.md#what-the-two-buttons-do), [what it reads and writes](docs/manual.md#what-it-reads-and-what-it-does-not), [building from source](docs/manual.md#build-from-source)
-- An eight-lesson guide to spending fewer tokens is built into the app, in 20 languages.
+- A nine-lesson guide to spending fewer tokens is built into the app, in 20 languages.
 - [Website](https://elvisli.ca/cachecue) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 - Help: **Support** on the app's About page, or [open an issue](https://github.com/elvisli999/CacheCue/issues).
 

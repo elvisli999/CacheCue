@@ -59,11 +59,14 @@ type ToolRecord = { tool: string; input: unknown; text?: string; isError?: true 
 // One message as it is kept.
 export type Row = { role: 'user' | 'assistant'; text: string; tools?: ToolRecord[]; results?: { text: string; isError?: true }[] }
 
+// A message already kept, word for word, in an earlier copy: which copy, and which message of it.
+export type Ref = { ref: string; n: number }
+
 // One compaction in a session's `index.json`.
 export type Entry = {
   at: string
   trigger: string
-  /** A copy made ahead of time, written over by the compaction that followed: that one's trigger. */
+  /** A copy made ahead of time that turned out to be the whole conversation: the trigger of the compaction that used it. */
   then?: string
   messages: number
   masked: number
@@ -71,7 +74,8 @@ export type Entry = {
   jsonl: string
   /** How many files each copy is in, where it is more than one: `x.md`, `x.part2.md`, … */
   parts?: number
-  hash: string
+  /** The copies, by name without ending, that hold messages this one only points to. */
+  uses?: string[]
   tokens_before?: number
   tokens_after?: number
 }
@@ -216,12 +220,11 @@ export type Heading = {
   isCut?: boolean
 }
 
-export function toMarkdown(rows: Row[], heading: Heading): string {
-  return markdownLines(rows, heading).join('\n')
-}
-
-/** The readable copy, line by line: what `toMarkdown` joins, and what a long one is split by. */
-export function markdownLines(rows: Row[], heading: Heading): string[] {
+/**
+ * The readable copy, line by line. Where `refs` says a message is in an earlier copy, a line
+ * says which: `Messages 1–57 are in \`….md\`, as its messages 1–57.`
+ */
+export function markdownLines(rows: Row[], heading: Heading, refs: readonly (Ref | null)[] = []): string[] {
   const lines = [
     `# Before compaction · ${heading.at} · ${heading.trigger}`,
     '',
@@ -237,6 +240,14 @@ export function markdownLines(rows: Row[], heading: Heading): string[] {
     '',
   ]
   for (const [index, row] of rows.entries()) {
+    const ref = refs[index] ?? null
+    if (ref !== null) {
+      const before = refs[index - 1] ?? null
+      if (before === null || before.ref !== ref.ref || before.n + 1 !== ref.n) {
+        lines.push(...earlierLine(refs, index), '')
+      }
+      continue
+    }
     lines.push(`### ${index + 1} · ${row.role}`, '')
     if (row.text !== '') {
       lines.push(row.text, '')
@@ -253,6 +264,69 @@ export function markdownLines(rows: Row[], heading: Heading): string[] {
   }
 
   return lines
+}
+
+// Says where a run of messages is, from the first of them.
+function earlierLine(refs: readonly (Ref | null)[], first: number): string[] {
+  const start = refs[first] as Ref
+  let count = 1
+  while (refs[first + count]?.ref === start.ref && refs[first + count]?.n === start.n + count) {
+    count += 1
+  }
+  const span = (from: number): string => (count === 1 ? `${from}` : `${from}–${from + count - 1}`)
+
+  return [`*Messages ${span(first + 1)}: saved already in \`${start.ref}.md\`, as messages ${span(start.n)} there.*`]
+}
+
+// A message shorter than this is written again: a line pointing to it would be no shorter.
+const REF_WORTH = 80
+
+/** Reads a word-for-word copy, its parts in order: each message as it was written, or where it is. */
+export function readCopy(parts: readonly string[]): (string | Ref)[] {
+  const lines = parts.flatMap(part => part.replace(/\n$/, '').split('\n'))
+  const kept: (string | Ref)[] = []
+  let held = ''
+  for (const line of lines.slice(1)) {
+    held += line
+    let value: Partial<Ref> & Partial<Row>
+    try {
+      value = JSON.parse(held) as Partial<Ref> & Partial<Row>
+    } catch {
+      // A message too long for one part is cut across two: its line goes on in the next.
+      continue
+    }
+    kept.push(typeof value.ref === 'string' && typeof value.n === 'number' ? { ref: value.ref, n: value.n } : held)
+    held = ''
+  }
+  if (held !== '') {
+    throw new Error('a copy that ends mid-message')
+  }
+
+  return kept
+}
+
+/**
+ * For each message, where an earlier copy already holds the very same text; null where none
+ * does. `copies` are those copies as read back from the disk: what is not there to compare
+ * is written again. A place always names the copy that holds the text, never one that points on.
+ */
+export function placesOf(lines: readonly string[], copies: ReadonlyMap<string, readonly (string | Ref)[]>): (Ref | null)[] {
+  const known = new Map<string, Ref>()
+  for (const [ref, kept] of copies) {
+    for (const [index, line] of kept.entries()) {
+      if (typeof line === 'string' && line.length >= REF_WORTH && !known.has(line)) {
+        known.set(line, { ref, n: index + 1 })
+      }
+    }
+  }
+
+  return lines.map(line => known.get(line) ?? null)
+}
+
+// Half a character, which a text file cannot hold, becomes the mark for a missing one.
+export function wellFormed(text: string): string {
+  // Nearly every text is whole already, and asking is much quicker than replacing nothing.
+  return /[\uD800-\uDFFF]/.test(text) ? text.replace(/\p{Cs}/gu, '\uFFFD') : text
 }
 
 // One file the engine writes may hold 4 MiB; a part stops well short of it.
@@ -287,10 +361,11 @@ export function inParts(lines: readonly string[], most = PART_MAX): string[] {
     }
   }
   for (const line of lines) {
-    // A character takes at most 3 bytes for each unit of its text.
-    const pieces = utf8Bytes(line) <= most ? [line] : (line.match(new RegExp(`[\\s\\S]{1,${Math.floor(most / 3)}}`, 'g')) ?? [])
+    const whole = utf8Bytes(line)
+    // By whole characters, of at most 4 bytes each: half of one could not be written.
+    const pieces = whole <= most ? [line] : (line.match(new RegExp(`[\\s\\S]{1,${Math.floor(most / 4)}}`, 'gu')) ?? [])
     for (const piece of pieces) {
-      const bytes = utf8Bytes(piece) + 1
+      const bytes = (whole <= most ? whole : utf8Bytes(piece)) + 1
       if (size + bytes > most) {
         close()
       }
@@ -308,29 +383,22 @@ export function partName(stem: string, part: number, ending: string): string {
   return part === 1 ? `${stem}.${ending}` : `${stem}.part${part}.${ending}`
 }
 
-// Tells one conversation from another, to keep the same one from being written twice
-// (FNV-1a over its text, with its length).
-export function fingerprint(text: string): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
-  }
-
-  return `${(hash >>> 0).toString(16).padStart(8, '0')}-${text.length}`
-}
-
 /** What `archive.json` says: nothing is kept unless it says so in so many words. */
-export function readSettings(text: string): { isOn: boolean; isMasking: boolean } {
-  const told = JSON.parse(text) as { on?: unknown; redact?: unknown } | null
+export function readSettings(text: string): { isOn: boolean; isMasking: boolean; isLearning: boolean } {
+  const told = JSON.parse(text) as { on?: unknown; redact?: unknown; notes?: unknown } | null
 
-  return { isOn: told?.on === true, isMasking: told?.redact !== false }
+  return { isOn: told?.on === true, isMasking: told?.redact !== false, isLearning: told?.on === true && told.notes === true }
 }
 
-/** The compactions a session's `index.json` lists. */
+/** The compactions a session's `index.json` lists; none where it was cut short, so the next copy is written whole. */
 export function readEntries(text: string): Entry[] {
-  const kept = JSON.parse(text) as { compactions?: Entry[] } | null
+  try {
+    const kept = JSON.parse(text) as { compactions?: Entry[] } | null
 
-  return Array.isArray(kept?.compactions) ? kept.compactions : []
+    return Array.isArray(kept?.compactions) ? kept.compactions : []
+  } catch {
+    return []
+  }
 }
 
 export function indexText(id: string, cwd: string, entries: Entry[]): string {
@@ -350,7 +418,7 @@ export function projectFolder(cwd: string): string {
 /** The first line of the word-for-word copy: what the lines after it are. */
 export function firstLine(heading: Heading, messages: number): string {
   return JSON.stringify({
-    v: 1,
+    v: 2,
     kind: 'cachecue-archive',
     session_id: heading.id,
     cwd: heading.cwd,
@@ -364,7 +432,7 @@ export function firstLine(heading: Heading, messages: number): string {
 
 /** The one line that tells the model where the conversation from before the summary is. */
 export function pointerText(md: string): string {
-  return `${POINTER_MARK} Everything said and done before this compaction is saved on this Mac, as you read it then, at: ${md} (earlier compactions of this session are beside it). When a detail is missing from the summary, search or read that file instead of guessing.`
+  return `${POINTER_MARK} Everything said and done before this compaction is saved on this Mac, as you read it then, at: ${md} (it says which earlier file beside it holds what was saved before; files older than a week end in .gz: use zgrep or gzip -dc). When a detail is missing from the summary, search that folder or read that file instead of guessing.`
 }
 
 /** The compacted conversation with that line last, and no older one left in it. */

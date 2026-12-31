@@ -129,12 +129,7 @@ struct MemoryCard: View {
 
     private var latestText: String? {
         guard let latest else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: language.rawValue)
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: latest.at)
+        return latest.at.shortText(language)
     }
 
     private func symbol(for trigger: String) -> String {

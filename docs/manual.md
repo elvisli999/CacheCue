@@ -85,23 +85,46 @@ With it on, and with no skill or hook for you to set up:
   - `….md`, made to be read by you or by Claude: the session and time, lists of the files changed, the files read and the commands run, then every message in order with each tool call and its result.
   - `….jsonl`, the same conversation one message a line, for scripts.
 
-  What is saved is the conversation as Claude Code hands it to the plugin at that moment, which is what Claude itself could still see. Each tool result is kept once.
-- **One line after the summary** tells Claude that the full conversation is saved, at which path, and to look there instead of guessing when a detail is missing. This is the only thing CacheCue ever adds to a conversation. A summary Claude Code prepares ahead of time carries the line too, so it is there when that summary is put in place.
+  What is saved is the conversation as Claude Code hands it to the plugin at that moment, which is what Claude itself could still see. Images and Claude's thinking are not saved.
+- **Each message is saved once.** A copy holds what is new since the session's last one. For the rest the `.md` says in which earlier file it is and as which messages, and the `.jsonl` has a line `{"ref": "<file name without its ending>", "n": <message number>}` in its place. No copy is ever overwritten, and each is read back after writing before the line below is added.
+- **One line after the summary** tells Claude that the full conversation is saved, at which path, and to look there instead of guessing when a detail is missing. Apart from the notes below, if you turn them on, this is the only thing CacheCue ever adds to a conversation. A summary Claude Code prepares ahead of time carries the line too, so it is there when that summary is put in place.
 - **Credentials are masked** before anything is written: Anthropic, OpenAI, GitHub, AWS, Slack, Google and Stripe keys, JSON web tokens, bearer tokens and private key blocks become `[redacted:<kind>]`. Pattern matching misses secrets in shapes it does not know, so treat the folder as you would the conversation itself. A second switch turns masking off if you need the copies exact.
 - **A subagent's own compaction is not saved.** What it reported back is in the main conversation.
-- **Nothing is deleted for you.** Settings shows how many compactions are kept and how much space they take, with **Show in Finder** and **Move to Trash** (sessions whose last compaction is older than 30 or 90 days, or everything; from the Trash you can still put them back). Word-for-word copies older than a week are compressed with gzip. Past 5 GB the popover says so, once.
-- **The app never opens these files.** It looks at their names, sizes and dates to count, compress and move them. The plugin writes them; nothing reads them back except you and, when it needs a detail, Claude in that session.
+- **Nothing is deleted unless you say so.** Under **Keep saved copies** you choose for good (as it is until you change it), 365, 90 or 30 days; what is past its time then goes to the Trash once a day, except a copy that a newer one still points to. Settings also shows how many compactions are kept and how much space they take, with **Show in Finder** and **Move to Trash** (what is older than 30 or 90 days, or everything; from the Trash you can still put it back). Copies older than a week are compressed with gzip, and an original is removed only once the compressed file has been seen to unpack to exactly the same bytes; `zgrep` searches them as they are. Past 5 GB the popover says so, once.
+- **The app never shows or reads what was said.** It goes by names, sizes, dates and the index's list of which copy points to which, and handles the files' bytes only to compress them.
+- **If a copy cannot be written**, the compaction goes on and the popover says so until the next one is saved. The plugin writes them; nothing reads them back except you and, when it needs a detail, Claude in that session.
 
 The folder is readable by your user account only. Turning the switch off stops new copies and leaves the old ones where they are.
 
-Two limits to know. A session whose plugin is older than 0.10 keeps nothing until it is closed and opened again; its card says so. And whether Claude goes and looks is Claude's call: the line tells it where, it does not make it.
+### Notes for new sessions
+
+A second switch, **Take notes for new sessions**, off until you turn it on. After each compaction the plugin has Claude Code send the summary (not the conversation) to Haiku once, and keeps up to eight short notes from the answer: decisions, preferences, pitfalls and facts. The request goes through your own Claude Code and counts toward your own usage. New sessions in the same project folder start with the notes, as do sessions after `/clear` and after a compaction, about 6,000 characters at most, marked as background that may be out of date.
+
+**Manage**, in the same group of Settings, opens the page where you look after them: pick a project, search, change, delete or add a note, or show the saved conversation it came from. Notes you wrote or changed come first and are never replaced by the plugin. Deleting one removes it from every version kept. Below them are the saved conversations by session, each with its own **Move to Trash**.
+
+Notes are a model's reading of a summary, so they can be wrong. The full text in the archive is what to check them against.
+
+### Backing up to iCloud Drive or Google Drive
+
+**Back up to**, in the same group of Settings, is off until you choose a place: iCloud Drive, a folder in Google Drive (its desktop app has to be installed), or any other folder, such as one on an external disk. macOS may ask once whether CacheCue may use files there. CacheCue asks for no sign-in: it puts files in the folder, and Apple's or Google's own app carries them to your account.
+
+- **What goes there**: `CacheCue Backup/archive/`, every saved conversation compressed with gzip and compared byte for byte once it is in place, and `CacheCue Backup/memory/`, each project's notes as they stand now.
+- **When**: at once when you choose the place, then after each compaction or change to a note, with a check every five minutes. Settings says when the last one was. If one fails, the popover says so until the next goes well. CacheCue knows that the files are in the folder, not whether Apple or Google has finished uploading them.
+- **Conversations are only added.** One you delete on this Mac, or that is past the time you chose, stays in the backup until you delete it there. Notes are the exception: a note you delete is gone from the backup too.
+- **Restore from backup**, on the **Manage** page, brings back what this Mac does not have and overwrites nothing. On a new Mac, choose the same folder first. A project's notes come back only if it has none here.
+
+What is in the backup is in your cloud account, with that service's protection and no further encryption by CacheCue. Masking catches common kinds of key, not every one.
+
+### Limits to know
+
+Without a backup, all of it is on this one Mac: if its disk fails, it is gone too. A session whose plugin is older than 0.10 keeps nothing until it is closed and opened again; its card says so. And whether Claude goes and looks is Claude's call: the line tells it where, it does not make it.
 
 ## A short course in spending fewer tokens
 
-The book button in the popover opens an eight-lesson guide, each a few points and one takeaway, with a link to the documentation it is drawn from:
+The book button in the popover opens a nine-lesson guide, each a few points and one takeaway, with a link to the documentation it is drawn from:
 
 <p>
-  <img src="screenshots/guide-en-light.png" width="300" alt="The guide's list of eight lessons">
+  <img src="screenshots/guide-en-light.png" width="300" alt="The guide's list of nine lessons">
   <img src="screenshots/lesson-en-light.png" width="300" alt="The lesson on the best moment to compact">
 </p>
 
@@ -113,6 +136,7 @@ The book button in the popover opens an eight-lesson guide, each a few points an
 6. What quietly empties the cache
 7. Keep the context small to begin with
 8. Reading CacheCue at a glance
+9. Where the details go after a compaction
 
 The lessons are written in all 20 languages the app speaks, and follow the language you choose.
 
@@ -172,19 +196,21 @@ In the popover, a terminal connected with your own status line kept behind it sh
   - *Updates*, which you can turn off: once a day [Sparkle](https://sparkle-project.org) asks `elvisli.ca/cachecue/appcast.xml` (the author's site, which only redirects to this repository's latest release on GitHub) whether there is a newer version, and downloads it from GitHub when you choose to install it.
   - *Support tickets*, only once you have used the support page yourself: sending a ticket sends your email, what you wrote, an optional attachment and a random ID for this Mac (so "My Tickets" can find it again) to the developer's support server. After that, while one of your tickets is still open, the app asks that server every five minutes whether support has replied, sending only the random ID; it stops when your tickets are closed. If you never open the support page, none of this happens.
 
-  The status line command and the plugin never touch the network.
+  The status line command never touches the network, and neither does the plugin itself. What it can ask of Claude Code, where you turned that on, is a request to Anthropic in your own session: a cache read to keep a session warm, and with notes on, one to Haiku after each compaction.
 - **No credentials.** It never reads your Claude login, Keychain items or cookies.
-- **No transcripts, unless you ask it to keep them.** It never reads Claude Code's own transcript files. One thing to be exact about: to count compactions, the plugin listens to Claude Code's compaction event, and that event carries the conversation being compacted. With **Save conversations before compaction** off, as it is until you turn it on, the plugin hands the conversation on untouched and keeps two numbers from the result, the token counts before and after; it does not read, store or send what was said. With it on, the plugin writes that conversation to the archive folder on your Mac (see [above](#keeping-what-a-compaction-summarizes-away)) and adds one line after the summary saying where. Nothing of it is sent anywhere, and the app does not open what was written.
+- **No transcripts, unless you ask it to keep them.** It never reads Claude Code's own transcript files. One thing to be exact about: to count compactions, the plugin listens to Claude Code's compaction event, and that event carries the conversation being compacted. With **Save conversations before compaction** off, as it is until you turn it on, the plugin hands the conversation on untouched and keeps two numbers from the result, the token counts before and after; it does not read, store or send what was said. With it on, the plugin writes that conversation to the archive folder on your Mac (see [above](#keeping-what-a-compaction-summarizes-away)) and adds one line after the summary saying where. The app does not read what was said and sends none of it anywhere. If you chose a [backup folder](#backing-up-to-icloud-drive-or-google-drive) that syncs, copies are in that service's cloud too, carried there by its own app. With **Take notes for new sessions** on as well, each compaction's summary goes to Haiku through your own Claude Code, as [above](#notes-for-new-sessions), and the app reads the notes that come back, to show them to you.
 - **Subagents are counted, not read.** To count them the plugin listens to the event Claude Code raises when a subagent starts, which carries the task given to it. The plugin adds one to a number and hands the event on untouched.
-- **It acts in a session only where you told it to.** By default CacheCue only watches. The two things it can do inside Claude Code are run `/compact` and keep the cache warm, on a session where you chose one, or when you press that button on a notification (see above). With saving conversations on, it also adds the one line after each compaction's summary. Keeping warm is a request Claude Code itself sends to Anthropic, as it does for every message; CacheCue still sends nothing.
+- **It acts in a session only where you told it to.** By default CacheCue only watches. The two things it can do inside Claude Code are run `/compact` and keep the cache warm, on a session where you chose one, or when you press that button on a notification (see above). With saving conversations on, it also adds the one line after each compaction's summary, and with notes on, a new session is given its project's notes. Keeping warm is a request Claude Code itself sends to Anthropic, as it does for every message; CacheCue still sends nothing.
 
 - **Notifications are local.** They are off until you turn one on, and posting one sends nothing anywhere.
 
-Everything it shows is what Claude Code hands to a status line command or a plugin: token counts, rate-limit percentages, the cache's expiry time, lifetime and miss counts, the model, the session's name and its cost. It writes to five places:
+Everything it shows is what Claude Code hands to a status line command or a plugin: token counts, rate-limit percentages, the cache's expiry time, lifetime and miss counts, the model, the session's name and its cost. It writes to seven places:
 
 - `~/Library/Caches/CacheCue/`: one small JSON file of figures per session, and beside it the plugin's one-line note on what the session is doing. For a session you let it compact or keep warm, the app leaves a one-line request there when the moment comes (for a compaction, with the text from Settings), and removes it once the plugin has answered or ten minutes have passed. Files untouched for a week are removed.
 - `~/Library/Application Support/CacheCue/history.json`: what the pace and the weekly ledger are worked out from. Readings of your limits, and per day: counts of cold starts, rebuilds and compactions, tokens rewritten and taken off, hit rates, and cost by project folder name; per session, a tally of turns and of what the 5-hour limit grew by during them, what its latest turns added to the context, and its cost over the last hour; the 5-hour usage by project folder name; the cache breaks nothing explained (time, project folder name, tokens, Claude Code version); and per Claude Code version, what turns added to the context. Sums and counts only, kept for thirty days, never sent anywhere. Delete the file and it starts over.
-- `~/Library/Application Support/CacheCue/archive/`, only once you have turned on **Save conversations before compaction**: a one-line `archive.json` the app writes to tell the plugin that saving is on and whether to mask credentials, and under it the conversations the plugin saves, with a small index per session (time, trigger, message count, sizes before and after). Never sent anywhere, never removed for you.
+- `~/Library/Application Support/CacheCue/archive/`, only once you have turned on **Save conversations before compaction**: a one-line `archive.json` the app writes to tell the plugin that saving is on whether to mask credentials and whether to take notes, and under it the conversations the plugin saves, with a small index per session (time, trigger, message count, sizes before and after). Moved to the Trash only by you or after the time you chose.
+- `CacheCue Backup/` in the folder you chose under **Back up to**, only once you have chosen one.
+- `~/Library/Application Support/CacheCue/memory/`, only once you have turned on **Take notes for new sessions** or added a note yourself: per project, its folder's path and the notes, in up to twenty versions.
 - The `statusLine` entry in `~/.claude/settings.json`, when you press Connect for terminal sessions.
 - Its copy of the plugin in `~/Library/Application Support/CacheCue/marketplace/`, when you press Connect for the desktop app.
 

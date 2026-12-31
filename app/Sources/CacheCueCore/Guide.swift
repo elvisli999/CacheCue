@@ -24,7 +24,7 @@ public enum Guide {
     private static let order: [(id: String, source: URL)] = [
         ("context-cost", costs), ("cache-clock", caching), ("compact-cost", caching), ("best-moment", caching),
         ("compact-clear-rewind", caching), ("cache-breakers", caching), ("small-context", costs),
-        ("reading-cachecue", project),
+        ("reading-cachecue", project), ("keeping-details", project),
     ]
 
     public static func lessons(_ language: Language) -> [Lesson] {
@@ -166,6 +166,18 @@ public enum Guide {
                 "Each session card has a choice for when its cache is about to go cold. Leave it; keep it warm, where CacheCue rereads the cache with a one-line request about 3 minutes before it runs out, up to 3 times in a row, adding nothing to the conversation; or compact, where CacheCue runs /compact for you once the session sits idle with about 5 minutes of cache left, which drops detail and cannot be undone. Both cost a little, so neither is on until you choose it. Where Claude Code compacts an idle terminal session itself, the card says so and CacheCue stays out of it.",
             ],
             takeaway: "No dot, nothing to do. A dot means open the window and read the card."),
+        "keeping-details": Text(
+            title: "Where the details go after a compaction",
+            summary: "The summary drops them. CacheCue can keep them.",
+            points: [
+                "With “Save conversations before compaction” on in the settings, CacheCue first saves the full text on this Mac: every message, tool call and tool output. Images and Claude’s thinking are not in it, and what looks like a key is masked.",
+                "One line after the summary tells Claude where that file is. Ask it to look in the saved conversation for why something was done, and it can search there instead of guessing.",
+                "Each copy holds only what is new and names the earlier file for the rest. After a week copies are compressed to .gz. Nothing goes unless you choose how long to keep them.",
+                "“Take notes for new sessions” goes one step further: after each compaction one small request to Haiku picks out decisions, preferences and pitfalls, and new sessions in the same project start with them.",
+                "Notes can be wrong or go out of date. Under Settings › Memory › Manage you can change, delete or add them. The ones you wrote or changed are never replaced.",
+                "All of it is on this one Mac. If the disk fails it goes too, so keep a backup, with Time Machine for one. “Back up to” in the settings can also keep a copy in iCloud Drive, Google Drive or another folder.",
+            ],
+            takeaway: "Save the full text, keep the notes short, and a compaction costs you no detail you cannot look up."),
     ]
 
     static let zhHans: [String: Text] = [
@@ -256,6 +268,18 @@ public enum Guide {
                 "会话卡上可以选缓存快变冷时怎么办:不管;保温,CacheCue 在缓存到期前约 3 分钟发一条一句话的请求把缓存读一遍,最多连续 3 次,对话里不多出任何内容;或压缩,该会话空闲、缓存只剩约 5 分钟时替你运行 /compact,会丢掉细节且无法撤销。两者都要花一点钱,所以要你自己选。Claude Code 会在空闲时自己压缩的终端会话,卡片上会写明,CacheCue 不插手。",
             ],
             takeaway: "没有圆点就不用管;有圆点就点开窗口看卡片。"),
+        "keeping-details": Text(
+            title: "压缩之后,细节去哪找",
+            summary: "摘要会丢掉细节,CacheCue 可以替你留着。",
+            points: [
+                "在设置里打开“压缩前保存对话”,CacheCue 会先把全文存在这台 Mac 上:每条消息、每次工具调用和它的输出。图片和 Claude 的思考过程不在里面,看起来像密钥的内容会打码。",
+                "摘要后面有一行字告诉 Claude 文件在哪。让它去存档的对话里查当初为什么这么做,它就能去搜,而不是猜。",
+                "每份存档只存新增的内容,其余写明在前面哪个文件里。一周后压缩成 .gz。除非你选了保留多久,否则什么都不会移走。",
+                "“给新会话记笔记”更进一步:每次压缩后用 Haiku 发一次小请求,挑出决定、偏好和踩过的坑,同一个项目的新会话一开始就带着它们。",
+                "笔记可能记错,也会过时。在 设置 › 记忆 › 管理 里可以改、删、加。你自己写的或改过的,不会被替换。",
+                "这些全在这一台 Mac 上。硬盘坏了也就跟着没了,所以要有备份,比如用 Time Machine。设置里的“备份到”也可以在 iCloud 云盘、Google Drive 或其他文件夹里多留一份。",
+            ],
+            takeaway: "全文存着,笔记精简,压缩丢掉的文字细节就都查得回来。"),
     ]
 
     static let zhHant: [String: Text] = [
@@ -346,5 +370,17 @@ public enum Guide {
                 "工作階段卡片上可以選快取快變冷時怎麼辦:不管;保溫,CacheCue 在快取到期前約 3 分鐘送出一句話的請求把快取讀一遍,最多連續 3 次,對話裡不多出任何內容;或壓縮,該工作階段閒置、快取只剩約 5 分鐘時替你執行 /compact,會丟掉細節且無法復原。兩者都要花一點錢,所以要你自己選。Claude Code 會在閒置時自行壓縮的終端機工作階段,卡片上會寫明,CacheCue 不插手。",
             ],
             takeaway: "沒有圓點就不用管;有圓點就點開視窗看卡片。"),
+        "keeping-details": Text(
+            title: "壓縮之後,細節去哪找",
+            summary: "摘要會丟掉細節,CacheCue 可以替你留著。",
+            points: [
+                "在設定裡開啟「壓縮前儲存對話」,CacheCue 會先把全文存在這台 Mac 上:每則訊息、每次工具呼叫和它的輸出。圖片和 Claude 的思考過程不在裡面,看起來像金鑰的內容會遮蔽。",
+                "摘要後面有一行字告訴 Claude 檔案在哪。請它去存檔的對話裡查當初為什麼這麼做,它就能去搜尋,而不是猜。",
+                "每份存檔只存新增的內容,其餘寫明在前面哪個檔案裡。一週後壓縮成 .gz。除非你選了保留多久,否則什麼都不會移走。",
+                "「為新工作階段記筆記」更進一步:每次壓縮後用 Haiku 發一次小請求,挑出決定、偏好和踩過的坑,同一個專案的新工作階段一開始就帶著它們。",
+                "筆記可能記錯,也會過時。在 設定 › 記憶 › 管理 裡可以改、刪、加。你自己寫的或改過的,不會被取代。",
+                "這些全在這一台 Mac 上。硬碟壞了也就跟著沒了,所以要有備份,例如用 Time Machine。設定裡的「備份到」也可以在 iCloud 雲碟、Google Drive 或其他檔案夾裡多留一份。",
+            ],
+            takeaway: "全文存著,筆記精簡,壓縮丟掉的文字細節就都查得回來。"),
     ]
 }

@@ -215,6 +215,17 @@ public struct SessionState: Codable, Equatable {
         }
     }
 
+    /// A conversation that could not be saved, or a summary no notes could be taken from.
+    public struct KeepFailure: Codable, Equatable {
+        public var at: Double
+        public var reason: String?
+
+        public init(at: Double, reason: String? = nil) {
+            self.at = at
+            self.reason = reason
+        }
+    }
+
     /// Claude Code compacts this terminal session itself once it sits idle, at this size and above.
     public struct IdleCompact: Codable, Equatable {
         public var minTokens: Double
@@ -246,6 +257,9 @@ public struct SessionState: Codable, Equatable {
     public var seen: Double? = nil
     /// Subagents started in the turn now running, or the last one; nil from a plugin older than 0.11.0.
     public var agents: Int? = nil
+    /// The conversation before the last compaction could not be saved; nil once one was again.
+    public var archiveFailed: KeepFailure? = nil
+    public var notesFailed: KeepFailure? = nil
 
     public init(
         sessionID: String, state: String, at: Double, turns: Int? = nil, accepts: [String]? = nil,
@@ -272,6 +286,8 @@ public struct SessionState: Codable, Equatable {
         case compactFailed = "compact_failed"
         case warmFailed = "warm_failed"
         case idleCompact = "idle_compact"
+        case archiveFailed = "archive_failed"
+        case notesFailed = "notes_failed"
     }
 }
 

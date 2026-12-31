@@ -90,6 +90,18 @@ extension Guide {
                 "Setiap kartu sesi punya pilihan untuk saat cache hampir dingin: biarkan; jaga hangat, CacheCue membaca ulang cache dengan permintaan satu baris sekitar 3 menit sebelum kedaluwarsa, paling banyak 3 kali berturut-turut, tanpa menambah apa pun ke percakapan; atau padatkan, CacheCue menjalankan /compact untuk Anda saat sesi diam dan cache tersisa sekitar 5 menit, yang membuang detail dan tidak bisa dibatalkan. Keduanya ada biayanya, jadi tidak ada yang aktif sampai Anda memilihnya. Jika Claude Code memadatkan sendiri sesi terminal yang diam, kartu akan menyebutkannya dan CacheCue tidak ikut campur.",
             ],
             takeaway: "Tanpa titik, tidak ada yang perlu dilakukan. Ada titik: buka jendela dan baca kartunya."),
+        "keeping-details": Text(
+            title: "Ke mana detail pergi setelah pemadatan",
+            summary: "Ringkasan membuangnya. CacheCue bisa menyimpannya.",
+            points: [
+                "Dengan “Simpan percakapan sebelum pemadatan” aktif di pengaturan, CacheCue lebih dulu menyimpan teks lengkap di Mac ini: setiap pesan, setiap pemanggilan alat, dan keluarannya. Gambar dan proses berpikir Claude tidak ikut, dan yang tampak seperti kunci disamarkan.",
+                "Satu baris setelah ringkasan memberi tahu Claude letak berkasnya. Minta Claude mencari di percakapan tersimpan mengapa sesuatu dilakukan, dan ia bisa mencari, bukan menebak.",
+                "Setiap salinan hanya berisi yang baru dan menyebut berkas sebelumnya untuk sisanya. Setelah seminggu, salinan dikompresi menjadi .gz. Tidak ada yang hilang kecuali Anda memilih lama penyimpanannya.",
+                "“Buat catatan untuk sesi baru” melangkah lebih jauh: setelah setiap pemadatan, satu permintaan kecil ke Haiku memilih keputusan, preferensi, dan jebakan, lalu sesi baru di proyek yang sama dimulai dengannya.",
+                "Catatan bisa salah atau usang. Di Pengaturan › Memori › Kelola Anda bisa mengubah, menghapus, atau menambahnya. Catatan yang Anda tulis atau ubah tidak pernah diganti.",
+                "Semuanya hanya ada di Mac ini. Jika disk rusak, semuanya ikut hilang, jadi buatlah cadangan, misalnya dengan Time Machine. “Cadangkan ke” di pengaturan juga bisa menyimpan salinan di iCloud Drive, Google Drive, atau folder lain.",
+            ],
+            takeaway: "Simpan teks lengkapnya dan buat catatan singkat: yang dibuang ringkasan tetap bisa dicari."),
     ]
 
     static let vi: [String: Text] = [
@@ -180,6 +192,18 @@ extension Guide {
                 "Mỗi thẻ phiên có lựa chọn cho lúc cache sắp nguội: để yên; giữ ấm, CacheCue đọc lại cache bằng một yêu cầu một dòng khoảng 3 phút trước khi hết hạn, tối đa 3 lần liên tiếp, không thêm gì vào cuộc trò chuyện; hoặc nén, CacheCue chạy /compact giúp bạn khi phiên rảnh và cache còn khoảng 5 phút, việc này bỏ bớt chi tiết và không thể hoàn tác. Cả hai đều tốn một chút, nên không cái nào bật cho đến khi bạn chọn. Khi Claude Code tự nén một phiên terminal đang rảnh, thẻ sẽ ghi rõ và CacheCue không can thiệp.",
             ],
             takeaway: "Không có dấu chấm thì không cần làm gì. Có dấu chấm thì mở cửa sổ và đọc thẻ."),
+        "keeping-details": Text(
+            title: "Chi tiết đi đâu sau khi nén",
+            summary: "Bản tóm tắt bỏ chúng đi. CacheCue có thể giữ lại.",
+            points: [
+                "Khi bật “Lưu hội thoại trước khi nén” trong cài đặt, CacheCue lưu toàn văn trên máy Mac này trước: mọi tin nhắn, mọi lần gọi công cụ và kết quả của nó. Hình ảnh và phần suy nghĩ của Claude không có trong đó, và những gì trông giống khóa sẽ được che đi.",
+                "Một dòng sau bản tóm tắt cho Claude biết tệp nằm ở đâu. Hãy nhờ Claude tra trong hội thoại đã lưu xem vì sao làm như vậy, và Claude có thể tìm thay vì đoán.",
+                "Mỗi bản lưu chỉ chứa phần mới và ghi rõ phần còn lại nằm ở tệp nào trước đó. Sau một tuần, bản lưu được nén thành .gz. Không có gì mất đi trừ khi bạn chọn thời hạn giữ.",
+                "“Ghi chú cho phiên mới” tiến thêm một bước: sau mỗi lần nén, một yêu cầu nhỏ tới Haiku chọn ra quyết định, sở thích và cạm bẫy, và phiên mới trong cùng dự án bắt đầu với chúng.",
+                "Ghi chú có thể sai hoặc lỗi thời. Trong Cài đặt › Bộ nhớ › Quản lý, bạn có thể sửa, xóa hoặc thêm. Ghi chú bạn tự viết hoặc đã sửa không bao giờ bị thay thế.",
+                "Tất cả chỉ nằm trên chiếc Mac này. Nếu ổ đĩa hỏng thì chúng cũng mất, nên hãy sao lưu, chẳng hạn bằng Time Machine. “Sao lưu vào” trong cài đặt cũng có thể giữ một bản sao trong iCloud Drive, Google Drive hoặc thư mục khác.",
+            ],
+            takeaway: "Lưu toàn văn, giữ ghi chú ngắn gọn: những gì bản tóm tắt bỏ đi vẫn tra lại được."),
     ]
 
     static let th: [String: Text] = [
@@ -270,6 +294,18 @@ extension Guide {
                 "การ์ดเซสชันแต่ละใบให้เลือกว่าจะทำอย่างไรเมื่อแคชใกล้เย็น: ปล่อยไว้; รักษาความอุ่น โดย CacheCue อ่านแคชซ้ำด้วยคำขอบรรทัดเดียวราว 3 นาทีก่อนหมดอายุ ติดต่อกันได้สูงสุด 3 ครั้ง โดยไม่เพิ่มอะไรลงในบทสนทนา; หรือบีบอัด โดย CacheCue รัน /compact แทนคุณเมื่อเซสชันว่างและแคชเหลือราว 5 นาที ซึ่งจะทิ้งรายละเอียดและย้อนกลับไม่ได้ ทั้งสองแบบมีค่าใช้จ่ายเล็กน้อย จึงปิดอยู่จนกว่าคุณจะเลือกเอง ถ้า Claude Code บีบอัดเซสชันเทอร์มินัลที่ว่างอยู่เอง การ์ดจะบอกไว้และ CacheCue จะไม่เข้าไปยุ่ง",
             ],
             takeaway: "ไม่มีจุดก็ไม่ต้องทำอะไร มีจุดให้เปิดหน้าต่างแล้วอ่านการ์ด"),
+        "keeping-details": Text(
+            title: "หลังบีบอัดแล้ว รายละเอียดไปอยู่ที่ไหน",
+            summary: "บทสรุปตัดรายละเอียดทิ้ง แต่ CacheCue เก็บไว้ให้ได้",
+            points: [
+                "เมื่อเปิด “บันทึกบทสนทนาก่อนบีบอัด” ในการตั้งค่า CacheCue จะบันทึกข้อความเต็มไว้ใน Mac เครื่องนี้ก่อน ทั้งทุกข้อความ ทุกการเรียกเครื่องมือ และผลลัพธ์ของมัน รูปภาพและความคิดของ Claude ไม่รวมอยู่ด้วย และสิ่งที่ดูเหมือนคีย์จะถูกปิดบัง",
+                "บรรทัดหนึ่งหลังบทสรุปบอก Claude ว่าไฟล์อยู่ที่ไหน ลองให้ Claude ค้นในบทสนทนาที่บันทึกไว้ว่าทำไมจึงทำแบบนั้น ก็จะค้นหาได้แทนการเดา",
+                "สำเนาแต่ละชุดมีเฉพาะส่วนที่ใหม่ และบอกว่าส่วนที่เหลืออยู่ในไฟล์ก่อนหน้าไฟล์ใด หลังหนึ่งสัปดาห์จะบีบอัดเป็น .gz จะไม่มีอะไรหายไปเว้นแต่คุณเลือกระยะเวลาเก็บ",
+                "“จดโน้ตไว้ให้เซสชันใหม่” ไปไกลกว่านั้น หลังบีบอัดแต่ละครั้ง คำขอเล็ก ๆ หนึ่งครั้งไปยัง Haiku จะเลือกการตัดสินใจ ความชอบ และข้อควรระวัง แล้วเซสชันใหม่ในโปรเจกต์เดียวกันจะเริ่มพร้อมสิ่งเหล่านี้",
+                "โน้ตอาจผิดหรือล้าสมัยได้ ที่ การตั้งค่า › ความจำ › จัดการ คุณแก้ไข ลบ หรือเพิ่มได้ โน้ตที่คุณเขียนหรือแก้เองจะไม่ถูกแทนที่",
+                "ทั้งหมดอยู่ใน Mac เครื่องนี้เครื่องเดียว ถ้าดิสก์เสียก็หายไปด้วย จึงควรสำรองข้อมูล เช่น ด้วย Time Machine “สำรองข้อมูลไปที่” ในการตั้งค่ายังเก็บสำเนาไว้ใน iCloud Drive, Google Drive หรือโฟลเดอร์อื่นได้ด้วย",
+            ],
+            takeaway: "เก็บข้อความเต็มไว้ จดโน้ตให้สั้น แล้วสิ่งที่บทสรุปตัดทิ้งก็ยังค้นกลับมาได้"),
     ]
 
     static let hi: [String: Text] = [
@@ -360,6 +396,18 @@ extension Guide {
                 "हर सत्र कार्ड पर चुन सकते हैं कि कैश ठंडा होने वाला हो तो क्या करें: कुछ नहीं; गर्म रखें, जिसमें CacheCue समाप्ति से लगभग 3 मिनट पहले एक पंक्ति के अनुरोध से कैश दोबारा पढ़ता है, लगातार अधिकतम 3 बार, बातचीत में कुछ जोड़े बिना; या कॉम्पैक्ट करें, जिसमें सत्र निष्क्रिय हो और कैश के लगभग 5 मिनट बचे हों तो CacheCue आपके लिए /compact चलाता है, जिससे ब्योरे हट जाते हैं और इसे वापस नहीं किया जा सकता। दोनों में थोड़ा खर्च होता है, इसलिए जब तक आप न चुनें कोई चालू नहीं रहता। जहाँ Claude Code निष्क्रिय टर्मिनल सत्र को खुद कॉम्पैक्ट करता है, वहाँ कार्ड यह बताता है और CacheCue दखल नहीं देता।",
             ],
             takeaway: "बिंदु नहीं तो कुछ करना नहीं। बिंदु हो तो विंडो खोलें और कार्ड पढ़ें।"),
+        "keeping-details": Text(
+            title: "कॉम्पैक्ट के बाद बारीकियाँ कहाँ मिलेंगी",
+            summary: "सारांश उन्हें छोड़ देता है। CacheCue उन्हें रख सकता है।",
+            points: [
+                "सेटिंग्स में “कॉम्पैक्ट से पहले बातचीत सहेजें” चालू हो, तो CacheCue पहले पूरा पाठ इस Mac पर सहेजता है: हर संदेश, हर टूल कॉल और उसका आउटपुट। तस्वीरें और Claude की सोच इसमें नहीं होतीं, और जो कुंजी जैसा दिखे उसे ढक दिया जाता है।",
+                "सारांश के बाद की एक पंक्ति Claude को बताती है कि फ़ाइल कहाँ है। उससे कहें कि सहेजी बातचीत में देखे कि कोई काम क्यों किया गया था, तो वह अंदाज़ा लगाने के बजाय खोज सकता है।",
+                "हर प्रति में केवल नया हिस्सा होता है और बाक़ी के लिए पिछली फ़ाइल का नाम। एक हफ़्ते बाद प्रतियाँ .gz में दब जाती हैं। जब तक आप रखने की अवधि न चुनें, कुछ नहीं हटता।",
+                "“नए सत्रों के लिए नोट बनाएँ” एक क़दम आगे जाता है: हर कॉम्पैक्ट के बाद Haiku को एक छोटा अनुरोध फ़ैसले, पसंद और मुश्किलें चुनता है, और उसी प्रोजेक्ट के नए सत्र इन्हीं के साथ शुरू होते हैं।",
+                "नोट ग़लत या पुराने हो सकते हैं। सेटिंग्स › मेमोरी › प्रबंधित करें में आप उन्हें बदल, हटा या जोड़ सकते हैं। आपके लिखे या बदले नोट कभी नहीं बदले जाते।",
+                "सब कुछ केवल इसी Mac पर है। डिस्क ख़राब हुई तो यह भी जाएगा, इसलिए बैकअप रखें, जैसे Time Machine से। सेटिंग्स में “बैकअप की जगह” से iCloud Drive, Google Drive या किसी और फ़ोल्डर में भी एक प्रति रखी जा सकती है।",
+            ],
+            takeaway: "पूरा पाठ सहेजें, नोट छोटे रखें: सारांश जो छोड़े, उसे फिर भी खोजा जा सकता है।"),
     ]
 
     static let ar: [String: Text] = [
@@ -450,5 +498,17 @@ extension Guide {
                 "في كل بطاقة جلسة تختار ما يحدث حين يوشك الكاش أن يبرد: لا شيء؛ أو إبقاؤه دافئًا، فيعيد CacheCue قراءة الكاش بطلب من سطر واحد قبل انتهائه بنحو 3 دقائق، حتى 3 مرات متتالية، دون إضافة شيء إلى المحادثة؛ أو الضغط، فيشغّل CacheCue الأمر /compact نيابةً عنك عندما تكون الجلسة خاملة ويتبقى من الكاش نحو 5 دقائق، وهذا يحذف تفاصيل ولا يمكن التراجع عنه. لكليهما كلفة صغيرة، لذا لا يعمل أي منهما حتى تختاره. وحين يضغط Claude Code بنفسه جلسة طرفية خاملة، تذكر البطاقة ذلك ولا يتدخل CacheCue.",
             ],
             takeaway: "لا نقطة، لا شيء لتفعله. وجود نقطة يعني: افتح النافذة واقرأ البطاقة."),
+        "keeping-details": Text(
+            title: "أين تذهب التفاصيل بعد الضغط",
+            summary: "الملخص يُسقطها، ويستطيع CacheCue الاحتفاظ بها.",
+            points: [
+                "عند تشغيل «حفظ المحادثات قبل الضغط» في الإعدادات، يحفظ CacheCue النص الكامل أولًا على جهاز Mac هذا: كل رسالة وكل استدعاء لأداة وناتجه. لا يشمل ذلك الصور ولا تفكير Claude، ويُحجب ما يبدو مفتاحًا سريًا.",
+                "سطر واحد بعد الملخص يخبر Claude بمكان الملف. اطلب منه أن يبحث في المحادثة المحفوظة عن سبب فعل شيء ما، فيبحث بدلًا من أن يخمّن.",
+                "تحتوي كل نسخة على الجديد فقط وتذكر الملف السابق لما تبقى. بعد أسبوع تُضغط النسخ بصيغة .gz. لا يذهب شيء ما لم تختر مدة الاحتفاظ.",
+                "أما «تدوين ملاحظات للجلسات الجديدة» فيمضي خطوة أبعد: بعد كل ضغط يستخرج طلب صغير إلى Haiku القرارات والتفضيلات والمزالق، فتبدأ بها الجلسات الجديدة في المشروع نفسه.",
+                "قد تخطئ الملاحظات أو تتقادم. من الإعدادات › الذاكرة › إدارة يمكنك تعديلها أو حذفها أو إضافة غيرها. وما كتبته أو عدّلته بنفسك لا يُستبدل أبدًا.",
+                "كل ذلك على جهاز Mac هذا وحده. إن تعطّل القرص ذهب معه، فاحتفظ بنسخة احتياطية، باستخدام Time Machine مثلًا. ومن الإعدادات يمكن لخيار «النسخ الاحتياطي إلى» أن يحفظ نسخة أيضًا في iCloud Drive أو Google Drive أو مجلد آخر.",
+            ],
+            takeaway: "احفظ النص الكامل واجعل الملاحظات قصيرة، فيبقى ما أسقطه الملخص في متناول البحث."),
     ]
 }

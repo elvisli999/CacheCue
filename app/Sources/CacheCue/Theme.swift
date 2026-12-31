@@ -170,3 +170,15 @@ struct BrandMark: View {
         .accessibilityHidden(true)
     }
 }
+
+extension Date {
+    /// `Today, 14:05` in the app's language, which need not be the system's.
+    func shortText(_ language: Language) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.rawValue)
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter.string(from: self)
+    }
+}

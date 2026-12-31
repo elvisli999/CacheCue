@@ -89,6 +89,18 @@ extension Guide {
                 "Na każdej karcie sesji wybierasz, co zrobić, gdy pamięć podręczna ma wystygnąć: nic; utrzymywać ciepłą, wtedy CacheCue około 3 minut przed wygaśnięciem ponownie odczytuje pamięć jednowierszowym zapytaniem, najwyżej 3 razy z rzędu, nic nie dodając do rozmowy; albo kompaktować, wtedy CacheCue uruchamia /compact za ciebie, gdy sesja jest bezczynna i zostało około 5 minut pamięci podręcznej, co usuwa szczegóły i nie da się cofnąć. Obie opcje trochę kosztują, więc żadna nie jest włączona, dopóki jej nie wybierzesz. Gdy Claude Code sam kompaktuje bezczynną sesję w terminalu, karta to mówi, a CacheCue się nie wtrąca.",
             ],
             takeaway: "Nie ma kropki, nie ma nic do zrobienia. Kropka znaczy: otwórz okno i przeczytaj kartę."),
+        "keeping-details": Text(
+            title: "Gdzie po kompaktowaniu są szczegóły",
+            summary: "Podsumowanie je pomija. CacheCue może je zachować.",
+            points: [
+                "Gdy w ustawieniach włączysz „Zapisuj rozmowy przed kompaktowaniem”, CacheCue najpierw zapisze pełny tekst na tym Macu: każdą wiadomość, każde wywołanie narzędzia i jego wynik. Nie ma w nim obrazów ani toku myślenia Claude’a, a to, co wygląda na klucz, jest maskowane.",
+                "Jeden wiersz po podsumowaniu mówi Claude’owi, gdzie jest plik. Poproś, by sprawdził w zapisanej rozmowie, dlaczego coś zrobiono, a będzie mógł szukać zamiast zgadywać.",
+                "Każda kopia zawiera tylko to, co nowe, a po resztę odsyła do wcześniejszego pliku. Po tygodniu kopie są kompresowane do .gz. Nic nie znika, dopóki nie wybierzesz, jak długo je trzymać.",
+                "„Rób notatki dla nowych sesji” idzie o krok dalej: po każdym kompaktowaniu jedno małe zapytanie do Haiku wybiera decyzje, preferencje i pułapki, a nowe sesje w tym samym projekcie od nich zaczynają.",
+                "Notatki mogą być błędne lub nieaktualne. W Ustawienia › Pamięć › Zarządzaj możesz je zmieniać, usuwać i dodawać. Tych, które sam napiszesz lub zmienisz, nic nie zastąpi.",
+                "Wszystko jest tylko na tym jednym Macu. Gdy zawiedzie dysk, przepadnie razem z nim, więc rób kopię zapasową, choćby w Time Machine. „Kopia zapasowa w” w ustawieniach pozwala też trzymać kopię w iCloud Drive, na Dysku Google lub w innym folderze.",
+            ],
+            takeaway: "Zapisuj pełny tekst, a notatki trzymaj krótkie: do tego, co pominie podsumowanie, da się wrócić."),
     ]
 
     static let ru: [String: Text] = [
@@ -179,6 +191,18 @@ extension Guide {
                 "На карточке сессии можно выбрать, что делать, когда кэш вот-вот остынет: ничего; держать тёплым — CacheCue примерно за 3 минуты до истечения перечитывает кэш однострочным запросом, не больше 3 раз подряд, ничего не добавляя в разговор; или сжать — CacheCue запускает /compact за вас, когда сессия простаивает и кэшу осталось около 5 минут; сжатие отбрасывает детали, и его нельзя отменить. Оба варианта немного стоят, поэтому ни один не включён, пока вы его не выберете. Если Claude Code сам сжимает простаивающую сессию в терминале, карточка так и пишет, а CacheCue не вмешивается.",
             ],
             takeaway: "Нет точки — делать нечего. Есть точка — откройте окно и прочитайте карточку."),
+        "keeping-details": Text(
+            title: "Где искать подробности после сжатия",
+            summary: "Сводка их отбрасывает. CacheCue может их сохранить.",
+            points: [
+                "Если в настройках включено «Сохранять разговоры перед сжатием», CacheCue сначала сохранит на этом Mac весь текст: каждое сообщение, каждый вызов инструмента и его вывод. Изображений и хода мыслей Claude там нет, а похожее на ключ скрывается.",
+                "Строка после сводки сообщает Claude, где лежит файл. Попросите найти в сохранённом разговоре, почему что-то было сделано, и Claude сможет искать, а не гадать.",
+                "В каждой копии только новое, а для остального назван предыдущий файл. Через неделю копии сжимаются в .gz. Ничего не исчезает, пока вы не выберете срок хранения.",
+                "«Вести заметки для новых сессий» идёт дальше: после каждого сжатия один небольшой запрос к Haiku выбирает решения, предпочтения и подводные камни, и новые сессии того же проекта начинаются с ними.",
+                "Заметки бывают ошибочными и устаревают. В разделе Настройки › Память › Управлять их можно изменить, удалить или добавить. Написанное или исправленное вами никогда не заменяется.",
+                "Всё это только на одном этом Mac. Откажет диск, пропадёт и оно, поэтому держите резервную копию, например в Time Machine. Пункт «Резервная копия в» в настройках позволяет держать копию ещё и в iCloud Drive, Google Диске или другой папке.",
+            ],
+            takeaway: "Храните полный текст и короткие заметки: то, что отбросит сводка, всегда можно найти."),
     ]
 
     static let tr: [String: Text] = [
@@ -269,5 +293,17 @@ extension Guide {
                 "Her oturum kartında önbellek soğumak üzereyken ne olacağını seçersin: hiçbir şey; sıcak tutmak, yani CacheCue süre dolmadan yaklaşık 3 dakika önce önbelleği tek satırlık bir istekle yeniden okur, art arda en fazla 3 kez, konuşmaya hiçbir şey eklemeden; ya da sıkıştırmak, yani oturum boştayken ve önbelleğin yaklaşık 5 dakikası kaldığında CacheCue senin yerine /compact çalıştırır; bu ayrıntıları atar ve geri alınamaz. İkisinin de küçük bir maliyeti var, bu yüzden sen seçene kadar hiçbiri açık değildir. Claude Code boştaki bir terminal oturumunu kendisi sıkıştırıyorsa kart bunu söyler ve CacheCue karışmaz.",
             ],
             takeaway: "Nokta yoksa yapılacak bir şey yok. Nokta varsa pencereyi açın ve kartı okuyun."),
+        "keeping-details": Text(
+            title: "Sıkıştırmadan sonra ayrıntılar nerede",
+            summary: "Özet onları dışarıda bırakır. CacheCue saklayabilir.",
+            points: [
+                "Ayarlarda “Sıkıştırmadan önce konuşmaları kaydet” açıkken CacheCue önce metnin tamamını bu Mac'e kaydeder: her ileti, her araç çağrısı ve çıktısı. Görseller ve Claude'un düşünme süreci dahil değildir, anahtara benzeyen her şey gizlenir.",
+                "Özetten sonraki bir satır Claude'a dosyanın yerini söyler. Bir şeyin neden yapıldığını kaydedilen konuşmada aramasını isteyin; tahmin etmek yerine arayabilir.",
+                "Her kopya yalnızca yeni olanı içerir, geri kalanı için önceki dosyayı gösterir. Bir hafta sonra kopyalar .gz olarak sıkıştırılır. Saklama süresi seçmediğiniz sürece hiçbir şey gitmez.",
+                "“Yeni oturumlar için not al” bir adım öteye gider: her sıkıştırmadan sonra Haiku'ya giden küçük bir istek kararları, tercihleri ve tuzakları ayıklar, aynı projedeki yeni oturumlar bunlarla başlar.",
+                "Notlar yanlış olabilir ya da eskiyebilir. Ayarlar › Bellek › Yönet altında onları değiştirebilir, silebilir, yenilerini ekleyebilirsiniz. Sizin yazdığınız veya değiştirdiğiniz notlar asla değiştirilmez.",
+                "Hepsi yalnızca bu Mac'te durur. Disk bozulursa onlar da gider, bu yüzden örneğin Time Machine ile yedek alın. Ayarlardaki “Yedekleme yeri” ile iCloud Drive'da, Google Drive'da veya başka bir klasörde de bir kopya tutabilirsiniz.",
+            ],
+            takeaway: "Tam metni saklayın, notları kısa tutun: özetin bıraktıklarına yine bakabilirsiniz."),
     ]
 }
